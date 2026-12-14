@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V52. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V53. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -268,3 +268,9 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 
 - Guide: Pause and Resume now have their own entries (Stop is separate).
 - Market Holidays window has a **Year** drop-down: 2021 to 2025 and 2026 official from NSE circulars (plus the special closures of 22 Jan and 20 May 2024), 2027 tentative with a notice. The list shows one year at a time.
+
+## V53
+
+- **Disclaimer:** a short "information only, not investment advice" note at the bottom of the page and on the login page; the Guide has a new "How the numbers are worked out" section.
+- **Projection** button (Add SIPs grid): projected value of a SIP (return, years, yearly step-up, amount already invested, optional inflation) or the monthly SIP needed for a goal. Client side only (`projCalc`, `projNeeded`); "Use my current SIPs" fills it from the results.
+- **Heads up strip** above the tabs: SIP due within 7 days, pause ending within 7 days, SIP ending within 30 days, NAV not updated for over a week (`alertList`). In-page only; no emails or messages (that needs accounts).

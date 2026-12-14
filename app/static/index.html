@@ -41,7 +41,7 @@
 </script>
 <script src="/static/vendor/chart.umd.min.js"></script>
 <style>
-  #holmodal, #guidemodal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); align-items: center; justify-content: center; }
+  #holmodal, #guidemodal, #projmodal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); align-items: center; justify-content: center; }
   :root {
     color-scheme: light;
     --surface: #ffffff; --text: #191919; --text-2: #666666; --border: #dddddd; --grid: #e6e6e6;
@@ -165,7 +165,7 @@
 </style>
 </head>
 <body>
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V52</span></h1>
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V53</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
@@ -183,7 +183,8 @@
     <label>End date <span class="muted">(blank = ongoing)</span><input id="f_end" type="date"></label>
     <button onclick="addRow()">Add SIP</button>
     <button class="b-blue" onclick="openFinder()" title="Browse every fund in the source, by institution, and pick one">Find fund name</button>
-    <button onclick="openHolidays()" title="Days the market is closed this year">Market Holidays</button>
+    <button onclick="openHolidays()" title="Days the market is closed, year by year">Market Holidays</button>
+    <button class="b-blue" onclick="openProj()" title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
   </div>
   <p class="muted">Or upload an Excel file (SIPs sheet, plus an optional Redemptions sheet; the template explains it):
     <input type="file" id="xl" accept=".xlsx" onchange="uploadExcel(this)">
@@ -269,6 +270,23 @@
       <li>One line per row: status, SIP amount, <b>First SIP date</b>, <b>Last SIP date</b>, <b>Next SIP date</b> and <b>Total SIPs</b>. A stopped or paused SIP keeps its first and last dates; only running SIPs have a next date (a * means the due date was a weekend or holiday). A one-time or switch-in line shows “-”.</li>
       <li><b>Export to Excel</b> / <b>Export PDF</b> follow the Show and Fund choice.</li>
     </ul></details>
+    <details><summary>Projection: what could a SIP grow to?</summary><ul class="guide">
+      <li>Click <b>Projection</b> in the Add SIPs grid. Choose <b>Projected value</b> (give a monthly SIP, the years and a return you assume) or <b>SIP needed for a goal</b> (give the amount you want and the years; it works out the monthly SIP).</li>
+      <li><b>Yearly step-up</b> raises the SIP by that percentage every year. <b>Already invested</b> is money that keeps growing at the same return. <b>Inflation</b> is optional and also shows the result in today's money.</li>
+      <li><b>Use my current SIPs</b> (shown once you have results) fills in the monthly total of your running SIPs and what they are worth now.</li>
+      <li>It is an illustration with the same return every year. Real markets move up and down, so treat it as a what-if, not a forecast.</li>
+    </ul></details>
+    <details><summary>Heads up strip</summary><ul class="guide">
+      <li>After you calculate, a <b>Heads up</b> box appears above the tabs when something needs attention: a SIP due in the next 7 days, a pause ending within 7 days, a SIP ending within 30 days, or a fund whose NAV has not updated for over a week.</li>
+      <li>The ✕ hides it until something changes. It only looks at what is on this page; it does not send emails or messages.</li>
+    </ul></details>
+    <details><summary>How the numbers are worked out</summary><ul class="guide">
+      <li>Units bought = amount ÷ NAV, to 4 decimals. A SIP or one-time buy uses that day's NAV, or the next day the fund published one if the date is a weekend or market holiday.</li>
+      <li>Redeems and switches use the NAV of that day, or the previous working day if there is none. Today's value uses the latest NAV available.</li>
+      <li><b>XIRR</b> is the yearly return worked out from the exact dates and amounts of every instalment, redemption and the current value.</li>
+      <li>Not included: tax, exit load, stamp duty, and anything your broker or platform charges. The NAV already has the fund's running costs taken out.</li>
+      <li>NAVs come from MFApi.in, a free public source. Your fund statement is the final word if a number differs.</li>
+    </ul></details>
     <details><summary>Top of the page</summary><ul class="guide">
       <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site) or <b>Close app</b> (local copy). The version number next to the title tells you which release you are on.</li>
       <li>Your list is remembered in this browser, but signing in again starts with an empty list.</li>
@@ -278,6 +296,24 @@
       <li>A SIP buys at that day's NAV, or the next day's if there is none (weekend or holiday).</li>
       <li>Blinking green means a SIP is still running. This tool is for tracking only; it is not investment advice.</li>
     </ul></details>
+  </div>
+</div>
+<div id="projmodal" style="display:none" onclick="if(event.target===this)closeProj()">
+  <div class="card" role="dialog" aria-label="Projection" style="background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:760px;width:calc(100% - 24px);max-height:90vh;overflow:auto;margin:0">
+    <div class="bar" style="justify-content:space-between;align-items:baseline;margin-top:0"><h2 style="margin:0">Projection: what could a SIP grow to?</h2><button class="primary" onclick="closeProj()">Close</button></div>
+    <p class="muted" style="margin:4px 0 8px">An illustration with a return you choose. Nothing here is a forecast or a promise.</p>
+    <div class="bar" style="margin:6px 0"><span class="seg" role="group" aria-label="Mode"><button id="pj_m1" aria-pressed="true" onclick="projMode(1)">Projected value</button><button id="pj_m2" aria-pressed="false" onclick="projMode(2)">SIP needed for a goal</button></span>
+      <button id="pj_use" class="b-blue" onclick="projUse()" style="display:none" title="Fill in the monthly total of your running SIPs and what they are worth now">Use my current SIPs</button></div>
+    <div class="row">
+      <label id="pj_l_sip">Monthly SIP (₹)<input id="pj_sip" type="number" min="0" value="10000" style="width:110px" oninput="projGo()"></label>
+      <label id="pj_l_goal" style="display:none">Goal amount (₹)<input id="pj_goal" type="number" min="1" value="10000000" style="width:130px" oninput="projGo()"></label>
+      <label>Years<input id="pj_years" type="number" min="1" max="50" value="15" style="width:70px" oninput="projGo()"></label>
+      <label>Return % a year<input id="pj_ret" type="number" min="0" max="40" step="0.5" value="12" style="width:80px" oninput="projGo()"></label>
+      <label>Yearly step-up %<input id="pj_step" type="number" min="0" max="50" step="1" value="0" style="width:80px" oninput="projGo()" title="The SIP amount rises by this much every year"></label>
+      <label>Already invested (₹)<input id="pj_start" type="number" min="0" value="0" style="width:120px" oninput="projGo()" title="Money already invested that keeps growing at the same return"></label>
+      <label>Inflation % a year<input id="pj_infl" type="number" min="0" max="20" step="0.5" value="0" style="width:80px" oninput="projGo()" title="Leave 0 to skip; otherwise the result is also shown in today's money"></label>
+    </div>
+    <div id="pj_out"></div>
   </div>
 </div>
 <div id="holmodal" style="display:none" onclick="if(event.target===this)closeHolidays()">
@@ -306,6 +342,98 @@
   </div>
 </div>
 <script>
+/* ---------- Projection ---------- */
+function projCalc(p) {   // monthly SIP at the start of each month, return compounded monthly from the yearly rate, SIP raised once a year
+  const r = Math.pow(1 + p.ret / 100, 1 / 12) - 1, rows = [{year: 0, invested: p.start, value: p.start}];
+  let v = p.start, inv = p.start, s = p.sip;
+  for (let m = 1; m <= p.years * 12; m++) {
+    v = (v + s) * (1 + r); inv += s;
+    if (m % 12 === 0) { rows.push({year: m / 12, invested: inv, value: v}); s *= 1 + p.step / 100; }
+  }
+  return rows;
+}
+function projNeeded(p) {   // value is linear in the SIP, so one run with a SIP of 1 gives the scale
+  const base = projCalc({...p, sip: 0}).pop().value, one = projCalc({...p, sip: 1, start: 0}).pop().value;
+  return {base, sip: p.goal > base ? Math.ceil((p.goal - base) / one) : 0};
+}
+let projM = 1, projChart = null;
+function projMode(m) {
+  projM = m; $('pj_m1').setAttribute('aria-pressed', m === 1); $('pj_m2').setAttribute('aria-pressed', m === 2);
+  $('pj_l_sip').style.display = m === 1 ? '' : 'none'; $('pj_l_goal').style.display = m === 2 ? '' : 'none'; projGo();
+}
+function openProj() {
+  $('projmodal').style.display = 'flex'; document.addEventListener('keydown', projEsc);
+  const c = last && last.combined; $('pj_use').style.display = c && c.monthly_total ? '' : 'none'; projGo();
+}
+function projUse() {
+  const c = last && last.combined; if (!c) return;
+  $('pj_sip').value = Math.round(c.monthly_total || 0); $('pj_start').value = Math.round(c.current_value || 0); projGo();
+}
+function projEsc(e) { if (e.key === 'Escape') closeProj(); }
+function closeProj() { $('projmodal').style.display = 'none'; document.removeEventListener('keydown', projEsc); if (projChart) { projChart.destroy(); projChart = null; } }
+function projGo() {
+  const n = id => { const v = $(id).value.trim(); return v === '' ? 0 : +v; };
+  const p = {sip: n('pj_sip'), goal: n('pj_goal'), years: n('pj_years'), ret: n('pj_ret'), step: n('pj_step'), start: n('pj_start'), infl: n('pj_infl')};
+  const out = $('pj_out'), bad = m => { out.innerHTML = '<p class="neg">' + m + '</p>'; if (projChart) { projChart.destroy(); projChart = null; } };
+  if (!Number.isInteger(p.years) || p.years < 1 || p.years > 50) return bad('Years must be a whole number from 1 to 50.');
+  if (!(p.ret >= 0 && p.ret <= 40)) return bad('Return must be between 0 and 40 % a year.');
+  if (!(p.step >= 0 && p.step <= 50) || !(p.infl >= 0 && p.infl <= 20)) return bad('Step-up must be 0 to 50 % and inflation 0 to 20 %.');
+  if (!(p.sip >= 0) || !(p.start >= 0)) return bad('Amounts cannot be negative.');
+  let note = '', sipUsed = p.sip;
+  if (projM === 2) {
+    if (!(p.goal > 0)) return bad('Enter the goal amount.');
+    const g = projNeeded(p); sipUsed = g.sip;
+    note = g.sip === 0 ? `<p>Your amount already invested would grow to ${inr(g.base)} in ${p.years} years, so no new SIP is needed for this goal.</p>`
+      : `<p style="font-size:18px;margin:8px 0">To reach <b>${inr(p.goal)}</b> in <b>${p.years} years</b> you need a SIP of about <b>${inr(g.sip)} a month</b>` + (p.step ? ` (rising ${p.step}% every year)` : '') + '.</p>';
+  }
+  const rows = projCalc({...p, sip: sipUsed}), end = rows[rows.length - 1], infl = p.infl > 0 ? Math.pow(1 + p.infl / 100, p.years) : 1;
+  const tile = (t, v, c) => `<div style="flex:1 1 150px;border:1px solid var(--border);border-radius:8px;padding:8px 12px"><div class="muted" style="font-size:12px">${t}</div><div style="font-size:20px;font-weight:600"${c ? ' class="' + c + '"' : ''}>${v}</div></div>`;
+  out.innerHTML = note + `<div class="bar" style="margin:8px 0">${tile('Money you put in', inr(end.invested))}${tile('Projected value', inr(end.value))}${tile('Projected gain', inr(end.value - end.invested), end.value >= end.invested ? 'pos' : 'neg')}` +
+    (p.infl > 0 ? tile("Value in today's money", inr(end.value / infl)) : '') + `</div>
+    <div style="position:relative;height:240px"><canvas id="pj_chart"></canvas></div>
+    <div class="tw" style="max-height:240px;overflow:auto;margin-top:8px"><table class="res"><thead><tr><th>Year</th><th>Put in</th><th>Value</th><th>Gain</th></tr></thead><tbody>${rows.slice(1).map(r => `<tr><td>${r.year}</td><td>${inr(r.invested)}</td><td>${inr(r.value)}</td><td>${inr(r.value - r.invested)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="muted" style="margin:8px 0 0;font-size:12px">Assumes the same return every year, the SIP paid at the start of each month, no tax, exit load or fees beyond what is already in the NAV. Real markets move up and down, so actual results will differ.</p>`;
+  if (projChart) projChart.destroy();
+  const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
+  projChart = new Chart($('pj_chart'), {type: 'line', data: {labels: rows.map(r => r.year),
+      datasets: [{label: 'Projected value', data: rows.map(r => Math.round(r.value)), borderColor: col('--series-1'), backgroundColor: col('--series-1'), pointRadius: 0, borderWidth: 2, tension: .2},
+                 {label: 'Money put in', data: rows.map(r => Math.round(r.invested)), borderColor: col('--series-2'), backgroundColor: col('--series-2'), pointRadius: 0, borderWidth: 2, tension: .2}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
+      plugins: {legend: {labels: {color: col('--text-2')}}, tooltip: {callbacks: {title: i => 'Year ' + i[0].label, label: c => c.dataset.label + ': ' + inr(c.parsed.y)}}},
+      scales: {x: {title: {display: true, text: 'Years', color: col('--text-2')}, ticks: {color: col('--text-2')}, grid: {color: col('--grid')}},
+               y: {ticks: {color: col('--text-2'), callback: v => v >= 1e7 ? (v / 1e7) + ' Cr' : v >= 1e5 ? (v / 1e5) + ' L' : v}, grid: {color: col('--grid')}}}}});
+}
+/* ---------- Heads-up strip (alerts) ---------- */
+let alertGone = '';
+const addDaysISO = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const daysTo = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+const whenTxt = (t, d) => { const n = daysTo(t, d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n < 0 ? (-n) + ' days ago' : 'in ' + n + ' days'; };
+function alertList(data, t) {
+  const out = [], nm = s => s.matched_fund || s.fund_input;
+  for (const s of data.sips || []) {
+    if (s.error) continue;
+    if (s.active_sip && s.next_sip_date && s.next_sip_date >= addDaysISO(t, -5) && s.next_sip_date <= addDaysISO(t, 7))
+      out.push({k: 0, d: s.next_sip_date, h: `<b>SIP due ${whenTxt(t, s.next_sip_date)}</b> (${fmtDay(s.next_sip_date)}): ${esc(nm(s))}, ${inr(s.sip_amount)}`});
+    if (s.paused && s.pause_to && s.pause_to >= t && s.pause_to <= addDaysISO(t, 7))
+      out.push({k: 1, d: s.pause_to, h: `<b>Pause ends ${whenTxt(t, s.pause_to)}</b> (${fmtDay(s.pause_to)}): ${esc(nm(s))} starts again`});
+    if (s.active_sip && s.end_date && s.end_date >= t && s.end_date <= addDaysISO(t, 30))
+      out.push({k: 2, d: s.end_date, h: `<b>SIP ends ${whenTxt(t, s.end_date)}</b> (${fmtDay(s.end_date)}): ${esc(nm(s))}`});
+    if (s.units > 0 && s.latest_nav_date && s.latest_nav_date < addDaysISO(t, -7))
+      out.push({k: 3, d: s.latest_nav_date, h: `<b>NAV not updated since ${fmtDay(s.latest_nav_date)}</b>: ${esc(nm(s))}. The fund may be merged or closed; its value uses that old NAV`});
+  }
+  return out.sort((a, b) => a.k - b.k || a.d.localeCompare(b.d));
+}
+function renderAlerts(data) {
+  const box = $('alerts'), list = data ? alertList(data, todayStr()) : [];
+  const sig = list.map(a => a.h).join('|');
+  if (!list.length || sig === alertGone) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const shown = list.slice(0, 6);
+  box.style.display = '';
+  box.innerHTML = `<div class="card" style="border-left:4px solid var(--series-4);padding-top:8px;padding-bottom:8px"><div class="bar" style="justify-content:space-between;align-items:baseline;margin:0"><strong>Heads up</strong><button class="xbtn" onclick="hideAlerts()" title="Hide until something changes">✕</button></div>` +
+    `<ul style="margin:4px 0 0;padding-left:20px">${shown.map(a => '<li>' + a.h + '</li>').join('')}</ul>` + (list.length > shown.length ? `<p class="muted" style="margin:4px 0 0">and ${list.length - shown.length} more. The SIP Info tab shows every date.</p>` : '') + '</div>';
+  box.dataset.sig = sig;
+}
+function hideAlerts() { alertGone = $('alerts').dataset.sig || ''; renderAlerts(last); }
 /* ---------- Market holidays (read only) ---------- */
 async function openHolidays() {
   $('holmodal').style.display = 'flex'; document.addEventListener('keydown', holEsc);
@@ -373,6 +501,7 @@ async function fdGo(page) {
   } catch (e) { if (my === fd.seq) $('fd_count').textContent = 'The fund list could not be loaded: ' + e.message; }
 }
 </script>
+<div id="alerts" style="display:none"></div>
 <div id="tabs" class="tabs" style="display:none" role="tablist">
   <button id="tab_results" role="tab" onclick="showTab('results')">Results</button><button id="tab_charts" role="tab" onclick="showTab('charts')">Charts</button><button id="tab_info" role="tab" onclick="showTab('info')">SIP Info</button></div>
 <div id="results"></div>
@@ -913,6 +1042,7 @@ function txTable(recs) {
 function showResults(data) {
   setTimeout(syncBadges, 0);
   last = data;
+  renderAlerts(data);
   fixView(data);
   let html = '<div class="card"><div class="bar" style="justify-content:space-between;align-items:baseline;margin-top:0"><h2 style="margin:0">Results</h2>' + updatedLine(data) + '</div><div class="bar">' + viewSelects(data) +
     '<span style="flex:1"></span><button class="b-blue" onclick="perfOpen=!perfOpen;showResults(last)">' + (perfOpen ? '← Back to results' : 'Performance') + '</button><button onclick="exportResults(\'xlsx\')">Export to Excel</button>' +
@@ -1280,5 +1410,6 @@ setTheme(LEVEL);
 })();
 updateRemoveButtons();
 </script>
+<p class="muted" style="font-size:12px;margin:22px 4px 14px;line-height:1.5">Mind of SIP by gdg is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
 </body>
 </html>

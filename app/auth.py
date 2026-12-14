@@ -104,6 +104,8 @@ input,button{width:100%;box-sizing:border-box;padding:10px;font-size:16px;margin
 input{border:1px solid #ccc} button{border:0;background:#185FA5;color:#fff;cursor:pointer}
 body::before{content:'';position:fixed;inset:0;z-index:-1;background:url(/static/logo.png) center/cover no-repeat;opacity:.07;pointer-events:none}
 .ver{position:fixed;left:14px;bottom:10px;font-size:12px;color:#777}
+.disc{position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:11px;color:#777;padding:0 90px}
+@media(max-width:600px){.disc{position:static;padding:14px 18px 40px}}
 a{color:#185FA5;font-size:14px} .logo{width:min(340px,80vw);height:auto;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.18)} .sub{text-align:center;margin:16px 0 0}</style>"""
 
 
@@ -112,7 +114,7 @@ VERSION = ""      # set by main.py
 
 def _shell(title: str, body: str) -> HTMLResponse:
     return HTMLResponse(f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SIP Calculator - {title}</title>{_STYLE}</head><body><img class="logo" src="/static/logo.png" alt="Mind of SIP by gdg">{body}<div class="ver">{escape(VERSION)}</div></body></html>""", headers={"Cache-Control": "no-store"})
+<title>SIP Calculator - {title}</title>{_STYLE}</head><body><img class="logo" src="/static/logo.png" alt="Mind of SIP by gdg">{body}<div class="disc">For information and tracking only, not investment advice. Figures are estimates from public NAV data and can differ from fund statements.</div><div class="ver">{escape(VERSION)}</div></body></html>""", headers={"Cache-Control": "no-store"})
 
 
 def _note(msg: str, good: bool = False) -> str:
