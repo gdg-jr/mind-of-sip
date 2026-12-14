@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V50. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V51. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -258,3 +258,7 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 - Find fund name: a text box above the Institution list shortens it as you type.
 - Edit, Switch and Edit switch-in panels in the Actions menu have their own **Find fund name** button; the chosen fund fills that panel's box (not the Add SIPs box).
 - Editing a SIP already recalculates the results on screen (since V49).
+
+## V51
+
+- A **Guide** button under the Mind of SIP logo in the Add SIPs grid opens a window with the quick-start steps and a section for what every button does (Add SIPs, the Actions menu, Calculate / Refresh / Export / Remove, Results, Charts, SIP Info, page top, good to know). Esc, Close or a click outside closes it.
