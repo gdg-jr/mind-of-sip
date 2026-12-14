@@ -1,0 +1,866 @@
+"""SIP calculation logic: NAV lookup (MFApi.in), monthly backfill, redemptions,
+switches, XIRR.
+
+Vocabulary used below
+- buy         : a SIP instalment (new money)
+- switch_in   : money arriving from another fund via a switch (a one-time purchase)
+- redeem      : units sold, money goes back to the user (cash out)
+- switch_out  : units sold, money goes into another fund
+"""
+import calendar
+import os
+import time
+import difflib
+from datetime import date, datetime, timedelta, timezone
+from typing import Optional
+
+import httpx
+
+MFAPI = "https://api.mfapi.in/mf"
+
+
+# ---------------------------------------------------------------- NAV helpers
+def find_scheme(client: httpx.Client, fund_name: str):
+    return _cached(("scheme", fund_name.strip().lower()), lambda: _find_scheme(client, fund_name))
+
+
+def _find_scheme(client: httpx.Client, fund_name: str):
+    """Free-text fund name -> best matching scheme from MFApi.in search."""
+    r = client.get(f"{MFAPI}/search", params={"q": fund_name})
+    results = r.json()
+    if not results:
+        return None
+    return max(
+        results,
+        key=lambda s: difflib.SequenceMatcher(
+            None, fund_name.lower(), s["schemeName"].lower()
+        ).ratio(),
+    )  # {"schemeCode": ..., "schemeName": ...}
+
+
+_OTHER_PLANS = ("idcw", "dividend", "bonus", "payout", "reinvest")
+
+
+def suggest_schemes(q: str, limit: int = 10):
+    """Fund-name suggestions for what is being typed: every word must appear in the scheme name,
+    Direct Growth plans first (unless the words typed ask for Regular, IDCW and so on)."""
+    q = " ".join((q or "").split())
+    if len(q) < 3:
+        return []
+    return _cached(("suggest", q.lower(), limit), lambda: _suggest(q, limit))
+
+
+def _suggest(q: str, limit: int):
+    words = q.lower().split()
+    tries = list(dict.fromkeys([q] + ([" ".join(words[:2])] if len(words) > 2 else []) + ([words[0]] if len(words) > 1 else [])))
+    hits = []
+    with httpx.Client(timeout=15) as client:
+        for t in tries:
+            r = client.get(f"{MFAPI}/search", params={"q": t})
+            r.raise_for_status()
+            hits = [s for s in r.json() if all(w in s["schemeName"].lower() for w in words)]
+            if hits:
+                break
+    asked = lambda *keys: any(k in w for k in keys for w in words)
+    want_regular = asked("regular")
+    want_other = asked(*_OTHER_PLANS)
+    def rank(s):
+        n = s["schemeName"].lower()
+        return (
+            0 if ("direct" in n) != want_regular else 1,                 # Direct plans first, Regular first only if asked
+            0 if want_other or not any(k in n for k in _OTHER_PLANS) else 1,   # IDCW, dividend and the like last
+            0 if "growth" in n else 1,
+            0 if n.startswith(words[0]) else 1,
+            len(n),
+        )
+    hits.sort(key=rank)
+    return [{"schemeCode": s["schemeCode"], "schemeName": s["schemeName"]} for s in hits[:limit]]
+
+
+# ---------------------------------------------------------------- the full fund list (the "Find fund name" page)
+import math
+import threading
+from collections import Counter
+
+# MFApi.in lists scheme names only, not the fund house, so the institution is worked out from how the name starts.
+_AMC_PREFIXES = {
+    "Aditya Birla Sun Life Mutual Fund": ["aditya birla sun life", "birla sun life", "absl"],
+    "Angel One Mutual Fund": ["angel one"], "Axis Mutual Fund": ["axis"], "Bajaj Finserv Mutual Fund": ["bajaj finserv"],
+    "Bandhan Mutual Fund": ["bandhan", "idfc"], "Bank of India Mutual Fund": ["bank of india", "boi axa"],
+    "Baroda BNP Paribas Mutual Fund": ["baroda bnp paribas", "bnp paribas", "baroda pioneer", "baroda"],
+    "Canara Robeco Mutual Fund": ["canara robeco"], "Capitalmind Mutual Fund": ["capitalmind"], "DSP Mutual Fund": ["dsp"],
+    "Edelweiss Mutual Fund": ["edelweiss"], "Franklin Templeton Mutual Fund": ["franklin", "templeton"],
+    "Groww Mutual Fund": ["groww", "indiabulls"], "HDFC Mutual Fund": ["hdfc"], "Helios Mutual Fund": ["helios"],
+    "HSBC Mutual Fund": ["hsbc"], "ICICI Prudential Mutual Fund": ["icici prudential", "icici pru"],
+    "Invesco Mutual Fund": ["invesco"], "ITI Mutual Fund": ["iti"], "JM Financial Mutual Fund": ["jm financial", "jm "],
+    "Jio BlackRock Mutual Fund": ["jio blackrock"], "Kotak Mutual Fund": ["kotak"], "LIC Mutual Fund": ["lic mf", "lic "],
+    "Mahindra Manulife Mutual Fund": ["mahindra manulife"], "Mirae Asset Mutual Fund": ["mirae asset"],
+    "Motilal Oswal Mutual Fund": ["motilal oswal"], "Navi Mutual Fund": ["navi"], "NJ Mutual Fund": ["nj "],
+    "Nippon India Mutual Fund": ["nippon india", "reliance"], "Old Bridge Mutual Fund": ["old bridge"],
+    "Parag Parikh Mutual Fund": ["parag parikh", "ppfas"], "PGIM India Mutual Fund": ["pgim india"],
+    "Quant Mutual Fund": ["quant "], "Quantum Mutual Fund": ["quantum"], "Samco Mutual Fund": ["samco"],
+    "SBI Mutual Fund": ["sbi"], "Shriram Mutual Fund": ["shriram"], "Sundaram Mutual Fund": ["sundaram"],
+    "Tata Mutual Fund": ["tata"], "Taurus Mutual Fund": ["taurus"], "Trust Mutual Fund": ["trust "],
+    "UTI Mutual Fund": ["uti"], "Union Mutual Fund": ["union"], "Unifi Mutual Fund": ["unifi"],
+    "WhiteOak Capital Mutual Fund": ["whiteoak"], "360 ONE Mutual Fund": ["360 one", "iifl"],
+    "Zerodha Mutual Fund": ["zerodha"], "Choice Mutual Fund": ["choice"],
+}
+OTHER_INSTITUTION = "Other (not recognised from the name)"
+_PREFIX_ORDER = sorted(((p, name) for name, ps in _AMC_PREFIXES.items() for p in ps), key=lambda x: -len(x[0]))
+
+
+def institution_of(scheme_name: str) -> str:
+    n = scheme_name.lower().strip()
+    for p, name in _PREFIX_ORDER:
+        if n.startswith(p) and (p.endswith(" ") or not n[len(p):len(p) + 1].isalnum()):
+            return name
+    return OTHER_INSTITUTION
+
+
+def _is_direct_growth(n: str) -> bool:
+    return "direct" in n and "growth" in n and not any(k in n for k in _OTHER_PLANS) and "regular" not in n
+
+
+def _fetch_all_schemes(client):
+    """All schemes from MFApi.in. It lists them in pages, so ask page by page until nothing new comes back."""
+    seen, out, offset = set(), [], 0
+    first = True
+    for _ in range(300):
+        # the first request has no paging at all: if the source answers with everything, that is one call
+        r = client.get(MFAPI) if first else client.get(MFAPI, params={"limit": 1000, "offset": offset})
+        r.raise_for_status()
+        data = r.json()
+        rows = data.get("data", []) if isinstance(data, dict) else data
+        done = first and len(rows) > 1000
+        first = False
+        fresh = [s for s in rows if isinstance(s, dict) and s.get("schemeName") and s.get("schemeCode") not in seen]
+        if not fresh:
+            break
+        for s in fresh:
+            seen.add(s["schemeCode"])
+            name = " ".join(str(s["schemeName"]).split())
+            out.append({"schemeCode": s["schemeCode"], "schemeName": name, "n": name.lower(), "inst": institution_of(name)})
+        offset += len(rows)
+        if done:
+            break
+    return out
+
+
+_fundlist = {"at": 0.0, "items": None}
+_fundlist_lock = threading.Lock()
+FUNDLIST_SECONDS = 6 * 3600
+
+
+def load_fund_list():
+    with _fundlist_lock:
+        if _fundlist["items"] is not None and time.time() - _fundlist["at"] < FUNDLIST_SECONDS:
+            return _fundlist["items"]
+        with httpx.Client(timeout=60) as client:
+            items = _fetch_all_schemes(client)
+        if not items:
+            raise RuntimeError("The fund list came back empty.")
+        _fundlist.update(at=time.time(), items=items)
+        return items
+
+
+def fund_page(q: str = "", institution: str = "", direct: bool = True, page: int = 1, size: int = 20):
+    """One page of the full list, with the institution choices (and how many funds each has) for the current search."""
+    items = load_fund_list()
+    words = (q or "").lower().split()
+    base = [i for i in items if all(w in i["n"] for w in words) and (not direct or _is_direct_growth(i["n"]))]
+    counts = Counter(i["inst"] for i in base)
+    chosen = [i for i in base if not institution or i["inst"] == institution]
+    chosen.sort(key=lambda i: i["n"])
+    total = len(chosen)
+    pages = max(1, math.ceil(total / size))
+    page = min(max(1, page), pages)
+    rows = chosen[(page - 1) * size: page * size]
+    insts = sorted(counts.items(), key=lambda kv: (kv[0] == OTHER_INSTITUTION, kv[0].lower()))
+    return {"total": total, "page": page, "pages": pages, "size": size, "all_total": len(items),
+            "items": [{"schemeCode": i["schemeCode"], "schemeName": i["schemeName"], "institution": i["inst"]} for i in rows],
+            "institutions": [{"name": k, "count": v} for k, v in insts]}
+
+
+# On a hosted copy, remember downloaded data for a while so many page loads do not each hit the free NAV service.
+# Off (0) on your own computer, so the Refresh NAVs button always fetches fresh data.
+CACHE_SECONDS = int(os.environ.get("SIP_CACHE_MINUTES", "0")) * 60
+_cache: dict = {}
+
+
+def _cached(key, fetch):
+    if CACHE_SECONDS <= 0:
+        return fetch()
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < CACHE_SECONDS:
+        return hit[1]
+    val = fetch()
+    _cache[key] = (time.time(), val)
+    return val
+
+
+def load_navs(client: httpx.Client, scheme_code):
+    return _cached(("navs", scheme_code), lambda: _load_navs(client, scheme_code))
+
+
+def _load_navs(client: httpx.Client, scheme_code):
+    """Full NAV history (oldest -> newest) and the fund house (institution)."""
+    payload = client.get(f"{MFAPI}/{scheme_code}").json()
+    navs = [
+        (datetime.strptime(d["date"], "%d-%m-%Y").date(), float(d["nav"]))
+        for d in payload["data"]
+    ]
+    navs.sort()
+    fund_house = (payload.get("meta") or {}).get("fund_house")
+    return navs, fund_house
+
+
+def nav_on_or_before(navs, target: date):
+    """NAV on target date, or previous business day's NAV if none published."""
+    lo, hi = 0, len(navs)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if navs[mid][0] <= target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return navs[lo - 1] if lo > 0 else None
+
+
+def nav_on_or_after(navs, target: date):
+    """First NAV on or after target: the next working day when target is a weekend or holiday.
+    None when that day has not come yet (no NAV published after target)."""
+    lo, hi = 0, len(navs)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if navs[mid][0] < target:
+            lo = mid + 1
+        else:
+            hi = mid
+    return navs[lo] if lo < len(navs) else None
+
+
+# ---------------------------------------------------------------- dates
+def parse_end_date(value) -> Optional[date]:
+    """Dates from the form/Excel. Blank means 'no date' (e.g. SIP still running)."""
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value).strip()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
+def month_end(y, m):
+    return date(y, m, calendar.monthrange(y, m)[1])
+
+
+# ---- market holidays (app/holidays.json)
+_HOL = {"mtime": None, "data": {}}
+
+
+def holiday_data():
+    """The holiday file, re-read when it changes. {year: {"official", "source", "holidays": [{"date", "name"}]}}"""
+    import json
+    from pathlib import Path
+    f = Path(__file__).parent / "holidays.json"
+    try:
+        m = f.stat().st_mtime
+        if _HOL["mtime"] != m:
+            _HOL["data"] = json.loads(f.read_text(encoding="utf-8")).get("years", {})
+            _HOL["mtime"] = m
+    except (OSError, ValueError):
+        pass
+    return _HOL["data"]
+
+
+def holiday_name(d):
+    """The name of the market holiday on this date, or None."""
+    y = holiday_data().get(str(d.year))
+    if not y:
+        return None
+    iso = d.isoformat()
+    for h in y["holidays"]:
+        if h["date"] == iso:
+            return h["name"]
+    return None
+
+
+def next_trading_day(d):
+    """d itself if markets are open, otherwise the next day they are, plus why it moved (None, or a text)."""
+    why = None
+    while True:
+        if d.weekday() >= 5:
+            why = why or "a weekend"
+        elif holiday_name(d):
+            why = why or holiday_name(d)
+        else:
+            return d, why
+        d += timedelta(days=1)
+
+
+def month_dates(start_year, start_month, day_of_month, today=None, end_date=None):
+    """Monthly investment dates from the start month up to today, or up to the
+    end date if the SIP was stopped (end_date=None means still running)."""
+    today = today or date.today()
+    last = min(today, end_date) if end_date else today
+    y, m = int(start_year), int(start_month)
+    out = []
+    while (y, m) <= (last.year, last.month):
+        day = min(int(day_of_month), calendar.monthrange(y, m)[1])
+        d = date(y, m, day)
+        if d <= last:
+            out.append(d)
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return out
+
+
+# ---------------------------------------------------------------- XIRR
+def xirr(cashflows):
+    """cashflows: (date, amount, ...) tuples. Money in negative, money out positive."""
+    cashflows = sorted(((c[0], c[1]) for c in cashflows), key=lambda c: c[0])
+    if len(cashflows) < 2:
+        return None
+    t0 = cashflows[0][0]
+
+    def npv(rate):
+        return sum(a / (1 + rate) ** ((d - t0).days / 365.0) for d, a in cashflows)
+
+    lo, hi = -0.99, 10.0
+    try:
+        f_lo, f_hi = npv(lo), npv(hi)
+    except ZeroDivisionError:
+        return None
+    if f_lo * f_hi > 0:
+        return None
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        f_mid = npv(mid)
+        if f_lo * f_mid <= 0:
+            hi = mid
+        else:
+            lo, f_lo = mid, f_mid
+    return (lo + hi) / 2
+
+
+# ---------------------------------------------------------------- one entry
+def build_timeline(events, navs, today):
+    """Month by month: money put in (new money only) and total worth = value of
+    units held + cash already taken out. Switches move value between funds
+    without changing either line, so the gap is always the profit or loss."""
+    if not events:
+        return []
+    first = min(ev["_d"] for ev in events)
+    out, (y, m) = [], (first.year, first.month)
+    while (y, m) <= (today.year, today.month):
+        eval_date = min(month_end(y, m), today)
+        done = [ev for ev in events if ev["_d"] <= eval_date]
+        units = sum(ev["_u"] for ev in done)
+        cash = sum(ev["amount"] for ev in done if ev["type"] == "redeem")
+        new_money = sum(ev["amount"] for ev in done if ev["type"] == "buy")
+        # institution view: a switch is money in / out of that fund house
+        money_in = new_money + sum(ev["amount"] for ev in done
+                                   if ev["type"] == "switch_in" and ev.get("_ext"))
+        sw_out = sum(ev["amount"] for ev in done
+                     if ev["type"] == "switch_out" and ev.get("_ext"))
+        hit = nav_on_or_before(navs, eval_date)
+        held = units * hit[1] if hit else 0.0
+        # single-fund view: every switch is real money moving in or out of that fund
+        all_in = new_money + sum(ev["amount"] for ev in done if ev["type"] == "switch_in")
+        all_out = sum(ev["amount"] for ev in done if ev["type"] == "switch_out")
+        out.append(
+            {"month": f"{y:04d}-{m:02d}", "invested": new_money, "value": held + cash,
+             "money_in": money_in, "worth": held + cash + sw_out, "allocated": money_in - sw_out,
+             "fund_in": all_in, "fund_worth": held + cash + all_out}
+        )
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return out
+
+
+def add_months(d, n):
+    """d plus n months; the day is clamped to the end of a shorter month."""
+    total = d.month - 1 + n
+    y, m = d.year + total // 12, total % 12 + 1
+    return date(y, m, min(d.day, month_end(y, m).day))
+
+
+def parse_pauses(e):
+    """[(paused_from, resume_on or None)]: installments dated from paused_from up to (not including)
+    resume_on are skipped; resume_on None = paused until the user resumes it."""
+    out = []
+    for p in e.get("pauses") or []:
+        start = parse_end_date(p.get("paused_from"))
+        if start:
+            out.append((start, parse_end_date(p.get("resume_on"))))
+    return out
+
+
+def paused_on(pauses, d):
+    return any(a <= d and (b is None or d < b) for a, b in pauses)
+
+
+PERIODS = ("d1", "w1", "m1", "m6", "y1")
+
+
+def performance(events, navs):
+    """How the holding moved over the last day / week / month / 6 months / year (counted back from the latest NAV).
+    gain = value now - value at the start - money put in during the period + money taken out,
+    so buying or selling does not look like a gain or loss."""
+    latest_date, latest_nav = navs[-1]
+    starts = {"d1": navs[-2][0] if len(navs) > 1 else None,
+              "w1": latest_date - timedelta(days=7),
+              "m1": add_months(latest_date, -1),
+              "m6": add_months(latest_date, -6),
+              "y1": add_months(latest_date, -12)}
+    value_end = sum(ev["_u"] for ev in events) * latest_nav
+    out = {}
+    for key, start in starts.items():
+        if start is None:
+            out[key] = None
+            continue
+        hit = nav_on_or_before(navs, start)
+        units_start = sum(ev["_u"] for ev in events if ev["_d"] <= start)
+        value_start = units_start * hit[1] if hit else 0.0
+        bought = sum(ev["amount"] for ev in events if ev["_d"] > start and ev["_u"] > 0)
+        sold = sum(ev["amount"] for ev in events if ev["_d"] > start and ev["_u"] < 0)
+        out[key] = {"start_date": start.isoformat(), "start_nav": hit[1] if hit else None,
+                    "value_start": value_start, "bought": bought,
+                    "gain": value_end - value_start - bought + sold}
+    return out
+
+
+def sum_performance(items):
+    """Add up the performance of several rows (their gains and bases simply add)."""
+    out = {}
+    for key in PERIODS:
+        parts = [p[key] for p in items if p and p.get(key)]
+        out[key] = None if not parts else {
+            "start_date": parts[0]["start_date"], "start_nav": parts[0]["start_nav"],
+            "value_start": sum(x["value_start"] for x in parts), "bought": sum(x["bought"] for x in parts),
+            "gain": sum(x["gain"] for x in parts)}
+    return out
+
+
+def finish_performance(perf, latest_nav=None):
+    """Round, and add the percentages (nav_pct only for a single fund)."""
+    for p in perf.values():
+        if not p:
+            continue
+        base = p["value_start"] + p["bought"]
+        p["pct"] = round(p["gain"] / base * 100, 2) if base > 1e-9 else None
+        p["nav_pct"] = round((latest_nav / p["start_nav"] - 1) * 100, 2) if latest_nav and p["start_nav"] else None
+        for k in ("value_start", "bought", "gain"):
+            p[k] = round(p[k], 2)
+    return perf
+
+
+def calculate_entry(e, by_id, today):
+    """Events (buys, redemptions, switches) and totals for one entry.
+    e carries _scheme/_navs/_house. A switch hands its proceeds to the target
+    entry through target['_proceeds']."""
+    scheme, navs = e["_scheme"], e["_navs"]
+    end_date = parse_end_date(e.get("end_date"))
+    lumpsum = e.get("kind") == "lumpsum"
+    pauses = parse_pauses(e)
+    events = []
+
+    # ---- purchases
+    if lumpsum:
+        d = date(int(e["start_year"]), int(e["start_month"]), int(e["day_of_month"]))
+        switched = bool(e.get("switched_from"))
+        amt = e.get("_proceeds") if switched else e.get("amount")
+        buys = [(d, float(amt), switched)] if amt and d <= today else []
+    else:
+        amount = float(e["amount"])
+        buys = [
+            (d, amount, False)
+            for d in month_dates(
+                e["start_year"], e["start_month"], e["day_of_month"], today, end_date
+            )
+            if not paused_on(pauses, d)          # no installment while the SIP is paused
+        ]
+    inst_of = lambda x: x["_house"] or x["_scheme"]["schemeName"].split()[0]
+    own_inst = inst_of(e)
+    src = by_id.get(e.get("switched_from"))
+    # a switch within the same institution is not money entering or leaving it
+    switch_in_external = bool(src) and "_error" not in src and inst_of(src) != own_inst
+    for d, amt, internal in buys:
+        scheduled = d
+        if internal:                       # a switch-in follows the redemption's date and NAV rule
+            hit = nav_on_or_before(navs, d)
+        else:                              # SIP / lump sum on a weekend or holiday happens on the next working day
+            hit = nav_on_or_after(navs, d)
+            if hit is not None:
+                d = hit[0]
+        if hit is None:
+            continue                       # that working day has not come yet
+        nd, nav = hit
+        units = round(amt / nav, 4)
+        events.append({"type": "switch_in" if internal else "buy", "date": d.isoformat(),
+                       "scheduled": scheduled.isoformat() if scheduled != d else None,
+                       "nav_date": nd.isoformat(), "amount": round(amt, 2), "nav": nav,
+                       "units": units, "_u": units, "_d": d, "_ext": switch_in_external,
+                       "_peer": src["id"] if (internal and src) else None})
+
+    # ---- redemptions / switches, oldest first
+    for r in sorted(e.get("redemptions") or [], key=lambda r: str(r.get("date"))):
+        d = parse_end_date(r.get("date"))
+        if not d or d > today:
+            continue
+        hit = nav_on_or_before(navs, d)
+        if hit is None:
+            continue
+        nd, nav = hit
+        held = sum(ev["_u"] for ev in events if ev["_d"] <= d)
+        if held <= 1e-6:
+            continue  # nothing to sell on that day
+        want = r.get("amount")
+        units = held if want is None else min(float(want) / nav, held)
+        units = round(units, 4)
+        proceeds = units * nav
+        target = by_id.get(r.get("switch_to"))
+        is_switch = bool(target) and "_error" not in target
+        if is_switch:
+            target["_proceeds"] = (target.get("_proceeds") or 0.0) + proceeds
+        events.append({"type": "switch_out" if is_switch else "redeem", "date": d.isoformat(),
+                       "nav_date": nd.isoformat(), "amount": round(proceeds, 2), "nav": nav,
+                       "units": -units, "_u": -units, "_d": d,
+                       "_ext": is_switch and inst_of(target) != own_inst,
+                       "_peer": target["id"] if is_switch else None})
+
+    events.sort(key=lambda ev: (ev["_d"], 0 if ev["_u"] > 0 else 1))
+
+    def total(*types):
+        return sum(ev["amount"] for ev in events if ev["type"] in types)
+
+    new_money, switched_in = total("buy"), total("switch_in")
+    cash_out, switched_out = total("redeem"), total("switch_out")
+    units_left = round(sum(ev["_u"] for ev in events), 4)
+    latest_date, latest_nav = navs[-1]
+    current_value = units_left * latest_nav
+    gain = current_value + cash_out + switched_out - new_money - switched_in
+
+    # (date, amount, internal): internal flows are switches between your own funds
+    flows = [(ev["_d"], -ev["amount"] if ev["_u"] > 0 else ev["amount"],
+              ev["type"] in ("switch_in", "switch_out")) for ev in events]
+    flows.append((latest_date, current_value, False))
+    x = xirr(flows)
+
+    had_redemption = any(ev["_u"] < 0 for ev in events)
+    if units_left <= 1e-4 and had_redemption:
+        status = "Fully redeemed"
+    elif lumpsum:
+        status = "One-time"
+    elif end_date and end_date < today:
+        status = "Stopped"
+    elif paused_on(pauses, today):
+        status = "Paused"
+    else:
+        status = "Active"
+    now_paused = [p for p in pauses if paused_on([p], today)]
+    pause_from = max((a for a, _ in now_paused), default=None)
+    pause_to = next((b for a, b in now_paused if a == pause_from), None)
+
+    institution = e["_house"] or scheme["schemeName"].split()[0]
+    # a running SIP: not a one-time buy, and no end date in the past
+    stopped = bool(end_date and end_date < today)
+    active_sip = (not lumpsum) and not stopped and not now_paused
+    # ---- SIP info: previous / next SIP date for a running SIP, and the instalment count
+    sip_buys = [ev for ev in events if ev["type"] == "buy"]
+    prev_sip = next_sip = next_due = planned = next_why = first_sip = None
+    if not lumpsum and sip_buys:      # first and last instalment made, for running and dormant SIPs alike
+        first_sip, prev_sip = sip_buys[0]["date"], sip_buys[-1]["date"]
+    if active_sip:
+        done = {ev["scheduled"] or ev["date"] for ev in sip_buys}
+        for d in month_dates(e["start_year"], e["start_month"], e["day_of_month"], today + timedelta(days=500), end_date):
+            # a due date from the last few days whose NAV has not been published yet still counts as next
+            if d >= today - timedelta(days=5) and not paused_on(pauses, d) and d.isoformat() not in done:
+                next_due = d
+                break
+        if next_due:
+            next_sip, next_why = next_trading_day(next_due)   # skips weekends and listed market holidays
+    if not lumpsum and end_date and end_date >= today:      # a fixed end: how many instalments in all
+        planned = sum(1 for d in month_dates(e["start_year"], e["start_month"], e["day_of_month"], end_date, end_date)
+                      if not paused_on(pauses, d))
+    return {
+        "id": e["id"],
+        "kind": e.get("kind", "sip"),
+        "first_sip_date": first_sip,
+        "last_sip_date": prev_sip,
+        "next_sip_date": next_sip.isoformat() if next_sip else None,
+        "next_sip_due": next_due.isoformat() if next_due else None,
+        "next_sip_why": next_why,
+        "total_sips": None if lumpsum else len(sip_buys),
+        "planned_sips": planned,
+        "fund_input": e["fund_name"],
+        "matched_fund": scheme["schemeName"],
+        "scheme_code": scheme["schemeCode"],
+        "institution": institution,
+        "status": status,
+        "active_sip": active_sip,
+        "paused": status == "Paused" or (bool(now_paused) and not lumpsum and not stopped),
+        "pause_from": pause_from.isoformat() if pause_from else None,
+        "pause_to": pause_to.isoformat() if pause_to else None,
+        "end_date": end_date.isoformat() if end_date else None,
+        "sip_amount": None if lumpsum else float(e["amount"]),
+        "installments": sum(1 for ev in events if ev["_u"] > 0),
+        "invested": round(new_money + switched_in, 2),      # money in
+        "switched_in": round(switched_in, 2),
+        "redeemed": round(cash_out + switched_out, 2),      # money out
+        "switched_out": round(switched_out, 2),
+        "units": units_left,
+        "latest_nav": latest_nav,
+        "latest_nav_date": latest_date.isoformat(),
+        "current_value": round(current_value, 2),
+        "gain": round(gain, 2),
+        "xirr_pct": None if x is None else round(x * 100, 2),
+        "records": [{**{k: v for k, v in ev.items() if not k.startswith("_")}, "peer_id": ev.get("_peer")}
+                    for ev in events],
+        "_flows": flows,
+        "_perf": performance(events, navs),
+        "_timeline": build_timeline(events, navs, today),
+    }
+
+
+# ---------------------------------------------------------------- aggregates
+def pct(x):
+    return None if x is None else round(x * 100, 2)
+
+
+def combine(results):
+    """Whole-portfolio numbers. Money moved between your own funds by a switch
+    is not new money and not cash out, so it is left out of both."""
+    new_money = sum(r["invested"] - r["switched_in"] for r in results)
+    cash_out = sum(r["redeemed"] - r["switched_out"] for r in results)
+    value = sum(r["current_value"] for r in results)
+    flows = [f for r in results for f in r["_flows"] if not f[2]]
+    return {
+        "invested": round(new_money, 2),
+        "redeemed": round(cash_out, 2),
+        "current_value": round(value, 2),
+        "gain": round(value + cash_out - new_money, 2),
+        "xirr_pct": pct(xirr(flows)),
+        "switched": round(sum(r["switched_out"] for r in results), 2),
+    }
+
+
+def combined_timeline(results):
+    months = {}
+    for r in results:
+        for p in r["_timeline"]:
+            row = months.setdefault(p["month"], [0.0, 0.0])
+            row[0] += p["invested"]
+            row[1] += p["value"]
+    return [
+        {"month": k, "invested": round(v[0], 2), "value": round(v[1], 2),
+         "gain": round(v[1] - v[0], 2)}
+        for k, v in sorted(months.items())
+    ]
+
+
+def institution_timelines(results):
+    """Month-by-month series per institution. invested = money in (incl. switches in),
+    value = holdings + everything taken out, so the gap is that institution's profit or loss."""
+    groups = {}
+    for r in results:
+        months = groups.setdefault(r["institution"], {})
+        for p in r["_timeline"]:
+            row = months.setdefault(p["month"], [0.0, 0.0, 0.0])
+            row[0] += p["money_in"]
+            row[1] += p["worth"]
+            row[2] += p["allocated"]
+    return {
+        inst: [{"month": k, "invested": round(v[0], 2), "value": round(v[1], 2),
+                "allocated": round(max(0.0, v[2]), 2), "gain": round(v[1] - v[0], 2)}
+               for k, v in sorted(months.items())]
+        for inst, months in sorted(groups.items())
+    }
+
+
+def fund_timelines(results):
+    """Same idea per distinct fund, where a switch counts as money in/out of that fund."""
+    groups = {}
+    for r in results:
+        months = groups.setdefault(r["matched_fund"], {})
+        for p in r["_timeline"]:
+            row = months.setdefault(p["month"], [0.0, 0.0])
+            row[0] += p["fund_in"]
+            row[1] += p["fund_worth"]
+    return {
+        fund: [{"month": k, "invested": round(v[0], 2), "value": round(v[1], 2),
+                "gain": round(v[1] - v[0], 2)} for k, v in sorted(months.items())]
+        for fund, months in sorted(groups.items())
+    }
+
+
+def by_institution(results):
+    groups = {}
+    for r in results:
+        g = groups.setdefault(
+            r["institution"],
+            {"institution": r["institution"], "invested": 0.0, "redeemed": 0.0,
+             "current_value": 0.0, "switched_out": 0.0, "switched_in": 0.0, "sips": 0,
+             "active_sips": 0, "monthly_total": 0.0, "_cf": [], "_perf": []},
+        )
+        g["invested"] += r["invested"]
+        g["redeemed"] += r["redeemed"]
+        g["switched_out"] += r["switched_out"]
+        g["switched_in"] += r["switched_in"]
+        g["current_value"] += r["current_value"]
+        g["sips"] += 1
+        g["active_sips"] += 1 if r["active_sip"] else 0
+        g["monthly_total"] += r["sip_amount"] if r["active_sip"] else 0
+        g["_cf"].extend(r["_flows"])
+        g["_perf"].append(r["_perf"])
+    for g in groups.values():
+        # money allocated here: money in, minus what was switched to other funds
+        g["net_invested"] = max(0.0, g["invested"] - g["switched_out"])
+    total = sum(g["net_invested"] for g in groups.values()) or 1
+    out = []
+    for g in groups.values():
+        x = xirr(g.pop("_cf"))
+        out.append({
+            "institution": g["institution"], "sips": g["sips"], "active_sips": g["active_sips"],
+            "monthly_total": round(g["monthly_total"], 2),
+            "performance": finish_performance(sum_performance(g["_perf"])),
+            "invested": round(g["invested"], 2), "redeemed": round(g["redeemed"], 2),
+            # "redeemed" above is everything taken out; split it into its three parts
+            "cash_redeemed": round(g["redeemed"] - g["switched_out"], 2),
+            "switched_in": round(g["switched_in"], 2),
+            "switched_out": round(g["switched_out"], 2),
+            "net_invested": round(g["net_invested"], 2),
+            "current_value": round(g["current_value"], 2),
+            "gain": round(g["current_value"] + g["redeemed"] - g["invested"], 2),
+            "share_pct": round(g["net_invested"] / total * 100, 1),
+            "xirr_pct": pct(x),
+        })
+    # active first, then by institution name (the charts re-sort themselves by size)
+    return sorted(out, key=lambda g: (g["active_sips"] == 0, g["institution"].lower()))
+
+
+def row_order(results):
+    """Default order of SIP rows everywhere: active SIPs first, then by fund name."""
+    return sorted(results, key=lambda r: ("error" in r, not r.get("active_sip"),
+                                          (r.get("matched_fund") or r.get("fund_input") or "").lower(),
+                                          r["row"]))
+
+
+def by_fund(results):
+    """One row per distinct fund (all SIP rows / switch-ins of that fund together).
+    From a single fund's point of view a switch is real money in or out."""
+    groups = {}
+    for r in results:
+        g = groups.setdefault(r["scheme_code"], {
+            "fund": r["matched_fund"], "scheme_code": r["scheme_code"],
+            "institution": r["institution"], "rows": [], "_cf": [], "_perf": [],
+            "invested": 0.0, "switched_in": 0.0, "redeemed": 0.0, "switched_out": 0.0,
+            "units": 0.0, "current_value": 0.0, "gain": 0.0, "records": [],
+            "active_sips": 0, "monthly_total": 0.0, "installments": 0})
+        g["rows"].append(r["row"])
+        for k in ("invested", "switched_in", "redeemed", "switched_out", "units",
+                  "current_value", "gain", "installments"):
+            g[k] += r[k]
+        g["active_sips"] += 1 if r["active_sip"] else 0
+        g["monthly_total"] += r["sip_amount"] if r["active_sip"] else 0
+        g["_cf"].extend(r["_flows"])
+        g["_perf"].append(r["_perf"])
+        g["latest_nav"], g["latest_nav_date"] = r["latest_nav"], r["latest_nav_date"]
+        g["records"].extend({**rec, "row": r["row"]} for rec in r["records"])
+    out = []
+    for g in groups.values():
+        g["performance"] = finish_performance(sum_performance(g.pop("_perf")), g["latest_nav"])
+        x = xirr(g.pop("_cf"))
+        g["records"].sort(key=lambda rec: (rec["date"], rec["row"]))
+        for k in ("invested", "switched_in", "redeemed", "switched_out", "current_value", "gain"):
+            g[k] = round(g[k], 2)
+        g["units"] = round(g["units"], 4)
+        g["monthly_total"] = round(g["monthly_total"], 2)
+        g["xirr_pct"] = pct(x)
+        out.append(g)
+    return sorted(out, key=lambda g: (g["active_sips"] == 0, g["fund"].lower()))   # active first
+
+
+# ---------------------------------------------------------------- entry point
+def run(entries, client=None, today=None):
+    """Calculate all entries. Returns combined totals, per-entry results and chart data."""
+    today = today or date.today()
+    client = client or httpx.Client(timeout=30)
+    for i, e in enumerate(entries):
+        e["id"] = e.get("id") or f"e{i}"
+    by_id = {e["id"]: e for e in entries}
+
+    scheme_cache, nav_cache = {}, {}
+    for e in entries:  # match fund + load NAVs (cached: the same fund is often repeated)
+        key = e["fund_name"].strip().lower()
+        if key not in scheme_cache:
+            scheme_cache[key] = find_scheme(client, e["fund_name"])
+        scheme = scheme_cache[key]
+        if scheme is None:
+            e["_error"] = "No matching fund found"
+            continue
+        code = scheme["schemeCode"]
+        if code not in nav_cache:
+            nav_cache[code] = load_navs(client, code)
+        e["_scheme"], (e["_navs"], e["_house"]) = scheme, nav_cache[code]
+
+    done = {}
+
+    def build(e):
+        if e["id"] in done:
+            return
+        done[e["id"]] = None  # in progress (guards against loops)
+        src = by_id.get(e.get("switched_from"))
+        if src is not None and "_error" not in src:
+            build(src)  # the source decides how much arrives here
+        done[e["id"]] = None if "_error" in e else calculate_entry(e, by_id, today)
+
+    for e in entries:
+        build(e)
+
+    results = []
+    for n, e in enumerate(entries, start=1):
+        if "_error" in e:
+            results.append({"id": e["id"], "row": n, "fund_input": e["fund_name"], "error": e["_error"]})
+        else:
+            done[e["id"]]["row"] = n          # position in your list (the # column)
+            results.append(done[e["id"]])
+    # name the other side of every switch: which fund the money came from / went to
+    for r in results:
+        for rec in r.get("records", []):
+            peer = done.get(rec.pop("peer_id", None))
+            rec["peer_row"] = peer["row"] if peer else None
+            rec["peer_fund"] = peer["matched_fund"] if peer else None
+    ok = [r for r in results if "error" not in r]
+    out = {
+        "combined": combine(ok) if ok else None,
+        "timeline": combined_timeline(ok) if ok else [],
+        "institutions": by_institution(ok) if ok else [],
+        "funds": by_fund(ok) if ok else [],
+        "institution_timelines": institution_timelines(ok) if ok else {},
+        "fund_timelines": fund_timelines(ok) if ok else {},
+        "sips": row_order(results),
+        "performance": finish_performance(sum_performance([r["_perf"] for r in ok])) if ok else None,
+        # when the NAVs were fetched, how recent the newest one is, and where they come from
+        "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "latest_nav_date": max((r["latest_nav_date"] for r in ok if r.get("latest_nav_date")), default=None),
+        "source": {"name": "MFApi.in", "url": "https://www.mfapi.in/"},
+    }
+    if out["combined"]:
+        live = [r for r in ok if r["active_sip"]]
+        out["combined"]["active_sips"] = len(live)
+        out["combined"]["monthly_total"] = round(sum(r["sip_amount"] for r in live), 2)
+    for r in ok:
+        r.pop("_flows", None)
+        r.pop("_timeline", None)
+        r.pop("_perf", None)
+    return out

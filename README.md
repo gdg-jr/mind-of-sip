@@ -1,0 +1,260 @@
+# SIP Calculator (standalone, step 1)
+
+Simple app: add SIPs through a form or an Excel upload, and it calculates
+invested amount, current value, gain/loss and XIRR using NAVs from MFApi.in.
+No database, no login, no validation (by design, for now).
+
+## Easiest way (Windows)
+
+Extract the zip, then double-click **run.bat**. The first run sets everything up
+(about a minute, needs internet), then opens the app in your browser.
+Close the black window to stop the app. Later runs start in a few seconds.
+If Python 3.9+ is missing, run.bat offers to install it for you (winget, or the installer from
+python.org; for your user only, no admin needed). You can also install it yourself from
+python.org and tick "Add python.exe to PATH".
+
+## Run manually (PowerShell)
+
+```powershell
+cd sip-standalone
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python run_server.py
+```
+
+Open http://SIP_Standalone_gdgJr.localhost:8080 (http://127.0.0.1:8080 also works)
+
+## Excel format
+One row per SIP, header in row 1:
+
+| Fund Name | Start Year | Start Month | Day Of Month | Amount | End Date |
+|---|---|---|---|---|---|
+
+End Date is optional. Leave it blank for a SIP that is still running; fill it
+(for example 2023-12-31) for a SIP that was stopped. A stopped SIP keeps its
+units, so it is still valued at today's NAV.
+
+The "Export list to Excel" button writes the same layout, so an exported file
+can be uploaded again later.
+
+A template can be downloaded from the app page.
+
+## Redeem and Switch
+
+In "2. SIPs to calculate", every row has **Redeem** and **Switch** buttons.
+
+- **Redeem**: pick a date and either the entire holding on that day or a precise
+  amount. The money leaves as cash at that day's NAV. If you ask for more than
+  you hold, everything you hold is used. Dates in the future are ignored.
+- **Switch**: same choices, plus the fund to switch to. A new "Switch-in" row for
+  the target fund is added automatically, starting on that date with the amount
+  that came out of the source. You can redeem from or switch out of that new row too.
+- Removing a switch (the x under the row) removes the row it created.
+
+Combined numbers count only new money in and cash out, so a switch between your
+own funds never looks like a profit or loss. Per-fund rows show the switch
+amounts in their note. The institution charts use "allocated" money (invested
+minus what was switched out).
+
+Excel: the SIPs sheet gets two extra columns, **Type** (SIP or Switch-in) and
+**Switched From Row** (row number of the source). A second sheet, **Redemptions**,
+has Row, Fund Name, Date, Amount (blank = entire holding), Switched To Row
+(blank = plain redemption). Download the template for an example.
+
+## Results view, Active SIP and exports
+
+- The **View** dropdown lists each distinct fund once (all rows of that fund together,
+  with its own transactions). "Combined" shows the whole portfolio plus every SIP row.
+- Every SIP row has an **Active SIP** column (Yes = installments still running).
+- A line under the combined numbers shows how many SIPs are active and the total that goes out every month (also per fund, and in both exports).
+- Drag the SIP rows to arrange them; the exports follow your order. PDF and Excel amounts use Indian grouping (thousands, lakhs, crores).
+- **Export to Excel** saves every table including transactions. **Export PDF (summary)** has the totals, charts and
+  tables without transactions; **Export PDF (with transactions)** adds the full transaction list.
+- Excel import/export: both sheets use a `#` number for each row, the Redemptions sheet has an
+  Action column (Redeem / Switch), and a Switch can name just the target fund, in which case the
+  Switch-in row is created for you. A "Read me" sheet inside the file explains the layout.
+
+## Brightness (Bright to Dark)
+
+The control at the top right has a **Bright** button, a **Dark** button and a slider between them. The slider gives any shade of grey in between; the text color shifts gradually from near-black to near-white with the background (and always keeps enough contrast to read). The app always starts Bright; once you move the slider (or pick Dark) the app remembers the setting in this browser. Charts re-colour as you let go of the slider and keep your selections.
+
+## Your list survives a refresh
+
+The SIP list (and the row order) is saved in your browser, so refreshing the page or closing the tab does not lose it. If results were showing, they are calculated again when the page reopens. Only importing an Excel file replaces the list. The list is kept per browser and per web address, so another browser, another computer, or the other address of the same app starts empty; **Export list to Excel** is the way to move or back it up.
+
+## Hosting it online
+
+See `deploy/DEPLOY.md`: a step-by-step guide for a small AWS Lightsail server with a password page and HTTPS. The scripts in `deploy/` do the setup, updates and password resets. When it is online, the sign-in page has a **Change password** link (current password, then the new one twice, at least 12 characters). Nothing changes for the Windows copy.
+
+## Closing the app
+
+Click **Close app** at the top of the page. The app stops cleanly and the black window closes by itself; there is
+nothing to close in cmd. (The button appears when the app was started with run.bat or `python run_server.py`.)
+
+## Order of rows
+
+Everywhere there is a table (SIPs to calculate, every results table, and the Excel/PDF exports) rows are ordered the same way:
+active SIPs first, then by fund name. The list in "SIPs to calculate" re-sorts itself when you add a row, and the results start in
+this order every time you press Calculate; you can still drag results rows to rearrange them afterwards.
+PDF amounts use the ₹ sign (a small font is bundled in app/fonts for it).
+
+## Which fund a redemption or switch used
+
+Every row in "Every SIP row" lists its redemptions and switches underneath, naming the fund on the other side and its row number,
+e.g. "Switched out ₹2,95,275 on 2026-01-15 to HDFC Small Cap … (#3)". The same text is in the Excel "SIP rows" sheet and the PDF,
+and the transactions lists have a "From / to fund" column.
+
+## Performance
+
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V50. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+
+The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
+
+Money you added or took out during a period is not counted as a gain or loss. NAVs are published once a day, so "last 24 hours" is the latest NAV compared with the one before it. A fund you bought into recently only shows what happened since you held it.
+
+## Refreshing NAVs
+
+Next to Calculate (in "SIPs to calculate") there is a **Refresh NAVs** button and an **Auto refresh** dropdown (Off by default; every
+1, 5, 10 or 30 minutes). A refresh fetches the NAVs again and updates every number, keeping the view, institution and fund you had
+selected. The Charts header shows when the numbers were last updated (IST), the date of the newest NAV, and a link to the source
+(MFApi.in). Note that mutual-fund NAVs are normally published once a day, so numbers usually change only after the new day's NAV appears.
+
+
+## Stop, Pause and Resume
+
+Each SIP row has **Stop**, **Pause** and **Resume** buttons next to Redeem and Switch.
+
+- **Stop** asks for the last day of the SIP. No installments are made after it and your units stay invested. The row shows a
+  "Stopped" line with an x to undo it. (This is the same as filling in the End date.)
+- **Pause** asks for the date the pause starts and how long: **Manual** (default) or 1 to 24 months. With a number of
+  months the SIP restarts by itself after that time. With Manual the row shows a **Resume** button instead.
+- **Resume** asks for the date installments start again (it must be after the pause date).
+- While paused, no installments are made, the row is not counted as an active SIP, and its amount is left out of the monthly total.
+- A row can have several pauses. In Excel they are on the **Pauses** sheet (SIP #, Fund Name, Paused From, Resume On, Months);
+  a blank Resume On means "until resumed".
+
+Once a pause has ended (its resume date has been reached, either automatically or because you clicked Resume), its "Paused" line drops off the list. The skipped installments still stay out of the results.
+
+## Charts
+
+The page uses the full width of the browser. The institution table splits what was taken out into three columns:
+Redeemed (cash), Switched in and Switched out.
+
+The "Invested vs current value over time" chart has a **Show** dropdown: all institutions combined, one institution at a time, or
+"Compare institutions" (one line per institution showing the money allocated to it). Switches between two funds of the
+same institution are ignored there; switches to or from another institution count as money moving in or out.
+When you pick an institution, a second **Fund** dropdown appears (for an institution with one fund it lists just that fund, so you can see which it is; with several it also has "All funds") so you can look at a single
+fund of that institution (for one fund, every switch counts as money moving in or out).
+The four headline numbers at the top of the Charts section (profit / loss, invested, taken out, current value) change with this selection too.
+
+- Overall profit/loss, and invested vs current value over time
+- Amount invested by institution (fund house)
+- Profit/loss by institution, plus a table with the same numbers
+
+Charts use a copy of Chart.js bundled in app/static/vendor, so no extra download is needed.
+
+## Weekends and holidays
+
+If a SIP installment (or a one-time buy) falls on a weekend or a market holiday, it happens on the **next working day**, at that day's NAV. A working day means a day the fund published a NAV, so holidays are handled without a holiday list. The transactions table shows the actual date, with the due date next to it. An installment whose next working day has not arrived yet is not counted until it does. Redeems and switches still use the previous working day's NAV, as before.
+
+## How it calculates
+- Fund name is searched on MFApi.in; the closest name match is used.
+- One investment per month from the start month up to today (or the end date), on the chosen day
+  (clamped to month end). If no NAV exists on that day, the previous business
+  day's NAV is used.
+- Units = amount / NAV. Current value = total units x latest NAV.
+- XIRR is computed on the dated cash flows.
+
+## Layout
+- app/calc.py: NAV lookup, backfill, XIRR
+- app/main.py: FastAPI routes (/, /api/calculate, /api/upload, /api/template)
+- app/static/index.html: the single page UI
+- app/static/vendor/: bundled Chart.js
+
+## Results View and exports (V32)
+
+The **View** in the Results grid works like the Charts selects: **Show** picks all institutions combined or one institution, and then **Fund** picks all funds of that institution or one fund. Performance follows the same choice. **Export to Excel**, **Export PDF (summary)** and **Export PDF (with transactions)** export exactly what you have selected, and the file contains only that institution or fund. With "All institutions combined" selected, the exports contain everything, as before.
+
+## V34: fresh start on sign-in, bulk remove, file names
+
+- Signing in (or signing in again) always opens an empty **SIPs to calculate** list; nothing from an earlier visit is kept. A plain browser refresh still keeps your list.
+- Under the list: **Remove all**, **Remove all active** (ongoing SIPs, no end date) and **Remove all dormant** (SIPs with an end date, and one-time switch-ins). Each asks to confirm and then clears the Results and Charts, so you click Calculate again.
+- Exports put the selected fund (or institution) in the file name, e.g. `sip_results_HDFC_Flexi_Cap_Fund_Direct_Growth.xlsx`.
+
+## V35
+
+The three remove buttons sit on the right of the Calculate line and grey out when the list has nothing of that kind. The "Mind of SIP by gdg" logo (`app/static/logo.png`) shows on the sign-in pages and to the right of **1. Add SIPs**; replace that file to change it.
+
+## V36
+
+- **Edit** button on every row of "SIPs to calculate": fund name, start year and month, day of month and amount. The end date is changed only with Stop / Pause. For a Switch-in row you can edit the fund, the switch date and the amount (blank = entire holding); the date and amount are the switch out of the source fund, so they are updated there too. After saving, click Calculate to update the results.
+- After a calculation, **Results** and **Charts** are two tabs, so there is less scrolling. The tab you were on is remembered.
+
+## V37: phones and small screens
+
+On a narrow screen (under 700 px) the SIPs list becomes one card per SIP, the buttons and inputs are bigger to tap, the Results and Charts tables scroll sideways inside their own box instead of widening the page, and the tabs stretch across the width. **▲ ▼** buttons next to each row number in the results move a row up or down (drag-and-drop still works with a mouse, but not on a touch screen). The same buttons are there on a computer too.
+
+## V38: fund-name suggestions
+
+Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3 letters a list of matching funds from MFApi.in appears. Every word you type has to be in the name, and Direct Growth plans come first. Use the arrow keys and Enter, or tap an item. If the list can't load you can still type the full name as before.
+
+## V39
+
+- The "Last updated … latest NAV dated … Source: MFApi.in" line now shows on both the **Results** and the **Charts** tab.
+- **Find fund name** button next to Add SIP opens a full-page list of every fund in the source (MFApi.in), 20 per page, with an Institution choice, a search box and a "Direct plans, Growth option only" tick box (on by default; untick it to see every plan). **Select** returns to the main page and fills the Fund name box once; **← Return to main page** goes back without changing anything. The institution is worked out from how the fund name starts, because the source's list has names only.
+
+## V40
+
+- Each row of "SIPs to calculate" has one **Actions ▾** button; its menu holds Edit, Redeem, Switch, Stop, Pause / Resume and Remove. That leaves more room for the columns.
+- A third tab, **SIP Info**, next to Results and Charts: for every row the status, SIP amount, **Previous SIP date**, **Next SIP date** and **Total SIPs**. Dates are filled in for running SIPs only (paused, stopped, finished and one-time rows show "-"). The next date moves a weekend due date to Monday (marked *); market holidays can move it a little further. Total SIPs is the number of installments made so far, "of N" when the SIP has a fixed end date, and "-" for switch-in and one-time rows.
+
+## V41
+
+- **SIP Info** has its own **Export to Excel** and **Export PDF** buttons, and the same **Show / Fund** choice as the Results tab (the two tabs share it).
+- "Ongoing" in the SIPs list, "Yes" in the Results rows and "Active" in SIP Info blink green (they stay a steady green if your device is set to reduce motion).
+
+## V42
+
+- **Market holidays:** `app/holidays.json` holds the NSE equity trading holidays (2026 included). "Next SIP date" now skips weekends and these holidays, with the reason in the tooltip and the exports. Add a new year to the file when NSE publishes it (December); a missing year counts as weekends only.
+- **Market Holidays** button in the Add SIPs grid shows the running year's list, read only (`/api/holidays`).
+
+## V43
+
+- Fund dropdowns (Results, SIP Info, Charts): funds with a running SIP are green and bold with a "●", and a blinking "Active" tag appears beside the Fund label when the chosen entry is active.
+- Only the **Calculate** button jumps to the Results tab; Refresh NAVs, Auto refresh and a page reload keep your current tab.
+- The two bar charts follow the Charts selection (institutions, the funds of one institution, or a single fund).
+- **Download charts (PNG / PDF):** one picture of the three charts for whatever is selected (`/api/charts-pdf` wraps the picture in a PDF).
+
+## V44
+
+- The Combined / institution / fund summary line and the "Active SIPs" line under it are larger than the table rows (16 px).
+- Fund selects (Results, SIP Info, Charts) use a styled picker: running funds are green, bold and blink, in the list and on the button; hovering only changes the background. The real `<select>` stays (hidden) and holds the value.
+- Charts: when All institutions or Compare institutions is selected, a "More graph types" chart offers Doughnut, Pie, Stacked area, Columns and Lines. The chart-picture export includes it and the file name carries the type (`sip_charts_pie.png`).
+
+## V45
+
+- The sign-in and change-password pages show the version number at the bottom left, so you can see what is deployed without logging in.
+
+## V46
+
+- Charts: the other graph types are no longer shown by default. A **Graph** select sits in the Show row and appears only for All institutions / Compare institutions; choosing a type (Doughnut, Pie, Stacked area, Columns, Lines) replaces the default line + bars, and "Default" brings them back. Exports follow what is shown.
+
+## V47
+
+- Fix: Download charts (PNG / PDF) failed when a graph type other than the default was chosen, because the picture was sized from the hidden default chart. It is now sized from a graph that is on screen. `pillow` is listed in requirements.txt (the PDF needs it).
+
+## V48
+
+- The sign-in and change-password pages use the Mind of SIP logo as a very light, translucent full-page background (7 % opacity) instead of plain grey.
+
+## V49
+
+- Fix: after Stop, Undo stop, Pause, Resume, Edit, Redeem/Switch or Remove, the Results, Charts and SIP Info are refreshed automatically (the same refresh as Refresh NAVs: your tab and selections stay), so a stopped or paused SIP no longer keeps its green blink until you click Calculate. With nothing calculated yet, nothing is fetched.
+
+## V50
+
+- SIP Info: "Previous SIP date" is now **Last SIP date**, and a **First SIP date** column is added. Both are filled for running and dormant (stopped / paused) SIPs and stay forever; one-time and switch-in rows show "-". Next SIP date is still only for running SIPs. Excel and PDF exports have the same columns.
+- Find fund name: a text box above the Institution list shortens it as you type.
+- Edit, Switch and Edit switch-in panels in the Actions menu have their own **Find fund name** button; the chosen fund fills that panel's box (not the Add SIPs box).
+- Editing a SIP already recalculates the results on screen (since V49).

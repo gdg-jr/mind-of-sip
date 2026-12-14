@@ -1,0 +1,22 @@
+# secrets and keys: never commit
+*.pem
+*.key
+.env
+*.env
+sip.env
+
+# local environment and build leftovers
+.venv/
+__pycache__/
+*.pyc
+*.zip
+
+# runtime data
+data/
+*.log
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
