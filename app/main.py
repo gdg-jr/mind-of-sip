@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from . import auth, calc, report
 
 app = FastAPI(title="SIP Calculator (standalone)")
-VERSION = "V53"
+VERSION = "V54"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 auth.install(app)          # password gate; only active when SIP_PASSWORD is set (hosted use)
