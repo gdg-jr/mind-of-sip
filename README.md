@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V51. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V52. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -216,8 +216,8 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 
 ## V42
 
-- **Market holidays:** `app/holidays.json` holds the NSE equity trading holidays (2026 included). "Next SIP date" now skips weekends and these holidays, with the reason in the tooltip and the exports. Add a new year to the file when NSE publishes it (December); a missing year counts as weekends only.
-- **Market Holidays** button in the Add SIPs grid shows the running year's list, read only (`/api/holidays`).
+- **Market holidays:** `app/holidays.json` holds the NSE equity trading holidays (2021 to 2026 official, 2027 tentative). "Next SIP date" now skips weekends and these holidays, with the reason in the tooltip and the exports. Add a new year to the file when NSE publishes it (December); a missing year counts as weekends only.
+- **Market Holidays** button in the Add SIPs grid shows one year's list, read only (`/api/holidays?year=`), with a Year drop-down for every year in the file (2021 to 2027). NSE publishes only the coming year, so nothing beyond 2027 exists yet; 2027 is marked tentative until the NSE circular is out (then replace it in `holidays.json` and set `"official": true`).
 
 ## V43
 
@@ -262,3 +262,9 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 ## V51
 
 - A **Guide** button under the Mind of SIP logo in the Add SIPs grid opens a window with the quick-start steps and a section for what every button does (Add SIPs, the Actions menu, Calculate / Refresh / Export / Remove, Results, Charts, SIP Info, page top, good to know). Esc, Close or a click outside closes it.
+
+
+## V52
+
+- Guide: Pause and Resume now have their own entries (Stop is separate).
+- Market Holidays window has a **Year** drop-down: 2021 to 2025 and 2026 official from NSE circulars (plus the special closures of 22 Jan and 20 May 2024), 2027 tentative with a notice. The list shows one year at a time.

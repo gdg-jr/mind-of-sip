@@ -1,31 +1,590 @@
 {
-  "note": "NSE/BSE equity trading holidays (the days mutual fund NAVs are not declared for purchases). Add a new year here when NSE publishes its circular, normally in December. A year that is missing is treated as weekends only.",
-  "years": {
-    "2026": {
-      "official": true,
-      "source": "NSE trading holiday circular for 2026 (equity segment); 15 Jan added for the Maharashtra municipal elections",
-      "holidays": [
-        {"date": "2026-01-15", "name": "Municipal Corporation Election in Maharashtra"},
-        {"date": "2026-01-26", "name": "Republic Day"},
-        {"date": "2026-02-15", "name": "Mahashivratri"},
-        {"date": "2026-03-03", "name": "Holi"},
-        {"date": "2026-03-21", "name": "Id-Ul-Fitr (Ramadan Eid)"},
-        {"date": "2026-03-26", "name": "Shri Ram Navami"},
-        {"date": "2026-03-31", "name": "Shri Mahavir Jayanti"},
-        {"date": "2026-04-03", "name": "Good Friday"},
-        {"date": "2026-04-14", "name": "Dr. Baba Saheb Ambedkar Jayanti"},
-        {"date": "2026-05-01", "name": "Maharashtra Day"},
-        {"date": "2026-05-28", "name": "Bakri Id"},
-        {"date": "2026-06-26", "name": "Muharram"},
-        {"date": "2026-08-15", "name": "Independence Day"},
-        {"date": "2026-09-14", "name": "Ganesh Chaturthi"},
-        {"date": "2026-10-02", "name": "Mahatma Gandhi Jayanti"},
-        {"date": "2026-10-20", "name": "Dussehra"},
-        {"date": "2026-11-08", "name": "Diwali Laxmi Pujan (Muhurat trading session on this Sunday)"},
-        {"date": "2026-11-10", "name": "Diwali-Balipratipada"},
-        {"date": "2026-11-24", "name": "Prakash Gurpurb Sri Guru Nanak Dev"},
-        {"date": "2026-12-25", "name": "Christmas"}
-      ]
+ "note": "NSE/BSE equity trading holidays (the days mutual fund NAVs are not declared for purchases). 2021 to 2026 are official; 2027 is tentative until NSE publishes its circular (normally in December). Add a new year here when it is published; a year that is missing is treated as weekends only.",
+ "years": {
+  "2021": {
+   "official": true,
+   "status": "official",
+   "source": "NSE trading holiday circular for 2021 (NSE/CMTR/46623, 11 Dec 2020)",
+   "holidays": [
+    {
+     "date": "2021-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2021-03-11",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2021-03-29",
+     "name": "Holi"
+    },
+    {
+     "date": "2021-04-02",
+     "name": "Good Friday"
+    },
+    {
+     "date": "2021-04-14",
+     "name": "Dr. Baba Saheb Ambedkar Jayanti"
+    },
+    {
+     "date": "2021-04-21",
+     "name": "Ram Navami"
+    },
+    {
+     "date": "2021-04-25",
+     "name": "Mahavir Jayanti"
+    },
+    {
+     "date": "2021-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2021-05-13",
+     "name": "Id-Ul-Fitr (Ramzan Id)"
+    },
+    {
+     "date": "2021-07-21",
+     "name": "Bakri Id"
+    },
+    {
+     "date": "2021-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2021-08-19",
+     "name": "Muharram"
+    },
+    {
+     "date": "2021-09-10",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2021-10-02",
+     "name": "Mahatma Gandhi Jayanti"
+    },
+    {
+     "date": "2021-10-15",
+     "name": "Dussehra"
+    },
+    {
+     "date": "2021-11-04",
+     "name": "Diwali Laxmi Pujan (Muhurat trading session)"
+    },
+    {
+     "date": "2021-11-05",
+     "name": "Diwali-Balipratipada"
+    },
+    {
+     "date": "2021-11-19",
+     "name": "Gurunanak Jayanti"
+    },
+    {
+     "date": "2021-12-25",
+     "name": "Christmas"
     }
+   ]
+  },
+  "2022": {
+   "official": true,
+   "status": "official",
+   "source": "NSE trading holiday circular for 2022 (NSE/CMTR/50560, 10 Dec 2021)",
+   "holidays": [
+    {
+     "date": "2022-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2022-03-01",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2022-03-18",
+     "name": "Holi"
+    },
+    {
+     "date": "2022-04-10",
+     "name": "Ram Navami"
+    },
+    {
+     "date": "2022-04-14",
+     "name": "Dr. Baba Saheb Ambedkar Jayanti / Mahavir Jayanti"
+    },
+    {
+     "date": "2022-04-15",
+     "name": "Good Friday"
+    },
+    {
+     "date": "2022-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2022-05-03",
+     "name": "Id-Ul-Fitr (Ramzan Id)"
+    },
+    {
+     "date": "2022-07-10",
+     "name": "Bakri Id"
+    },
+    {
+     "date": "2022-08-09",
+     "name": "Moharram"
+    },
+    {
+     "date": "2022-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2022-08-31",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2022-10-02",
+     "name": "Mahatma Gandhi Jayanti"
+    },
+    {
+     "date": "2022-10-05",
+     "name": "Dussehra"
+    },
+    {
+     "date": "2022-10-24",
+     "name": "Diwali Laxmi Pujan (Muhurat trading session)"
+    },
+    {
+     "date": "2022-10-26",
+     "name": "Diwali-Balipratipada"
+    },
+    {
+     "date": "2022-11-08",
+     "name": "Gurunanak Jayanti"
+    },
+    {
+     "date": "2022-12-25",
+     "name": "Christmas"
+    }
+   ]
+  },
+  "2023": {
+   "official": true,
+   "status": "official",
+   "source": "NSE trading holiday circular for 2023, equity segment (closures that applied only to currency derivatives are left out)",
+   "holidays": [
+    {
+     "date": "2023-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2023-02-18",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2023-03-07",
+     "name": "Holi"
+    },
+    {
+     "date": "2023-03-30",
+     "name": "Ram Navami"
+    },
+    {
+     "date": "2023-04-04",
+     "name": "Mahavir Jayanti"
+    },
+    {
+     "date": "2023-04-07",
+     "name": "Good Friday"
+    },
+    {
+     "date": "2023-04-14",
+     "name": "Dr. Baba Saheb Ambedkar Jayanti"
+    },
+    {
+     "date": "2023-04-22",
+     "name": "Id-Ul-Fitr (Ramzan Id)"
+    },
+    {
+     "date": "2023-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2023-06-28",
+     "name": "Bakri Id"
+    },
+    {
+     "date": "2023-07-29",
+     "name": "Muharram"
+    },
+    {
+     "date": "2023-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2023-09-19",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2023-10-02",
+     "name": "Mahatma Gandhi Jayanti"
+    },
+    {
+     "date": "2023-10-24",
+     "name": "Dussehra"
+    },
+    {
+     "date": "2023-11-12",
+     "name": "Diwali Laxmi Pujan (Muhurat trading session on this Sunday)"
+    },
+    {
+     "date": "2023-11-14",
+     "name": "Diwali-Balipratipada"
+    },
+    {
+     "date": "2023-11-27",
+     "name": "Gurunanak Jayanti"
+    },
+    {
+     "date": "2023-12-25",
+     "name": "Christmas"
+    }
+   ]
+  },
+  "2024": {
+   "official": true,
+   "status": "official",
+   "source": "NSE trading holiday circular for 2024, equity segment (currency-only closures left out), plus the special closures of 22 Jan and 20 May",
+   "holidays": [
+    {
+     "date": "2024-01-22",
+     "name": "Special holiday declared by the exchange"
+    },
+    {
+     "date": "2024-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2024-03-08",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2024-03-25",
+     "name": "Holi"
+    },
+    {
+     "date": "2024-03-29",
+     "name": "Good Friday"
+    },
+    {
+     "date": "2024-04-11",
+     "name": "Id-Ul-Fitr (Ramzan Id)"
+    },
+    {
+     "date": "2024-04-14",
+     "name": "Dr. Baba Saheb Ambedkar Jayanti"
+    },
+    {
+     "date": "2024-04-17",
+     "name": "Ram Navami"
+    },
+    {
+     "date": "2024-04-21",
+     "name": "Mahavir Jayanti"
+    },
+    {
+     "date": "2024-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2024-05-20",
+     "name": "General elections (Lok Sabha) polling in Mumbai"
+    },
+    {
+     "date": "2024-06-17",
+     "name": "Bakri Id"
+    },
+    {
+     "date": "2024-07-17",
+     "name": "Muharram"
+    },
+    {
+     "date": "2024-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2024-09-07",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2024-10-02",
+     "name": "Mahatma Gandhi Jayanti"
+    },
+    {
+     "date": "2024-10-12",
+     "name": "Dussehra"
+    },
+    {
+     "date": "2024-11-01",
+     "name": "Diwali Laxmi Pujan (Muhurat trading session)"
+    },
+    {
+     "date": "2024-11-02",
+     "name": "Diwali-Balipratipada"
+    },
+    {
+     "date": "2024-11-15",
+     "name": "Gurunanak Jayanti"
+    },
+    {
+     "date": "2024-12-25",
+     "name": "Christmas"
+    }
+   ]
+  },
+  "2025": {
+   "official": true,
+   "status": "official",
+   "source": "NSE trading holiday circular for 2025 (NSE/CMTR/65587, 13 Dec 2024)",
+   "holidays": [
+    {
+     "date": "2025-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2025-02-26",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2025-03-14",
+     "name": "Holi"
+    },
+    {
+     "date": "2025-03-31",
+     "name": "Id-Ul-Fitr (Ramadan Eid)"
+    },
+    {
+     "date": "2025-04-06",
+     "name": "Shri Ram Navami"
+    },
+    {
+     "date": "2025-04-10",
+     "name": "Shri Mahavir Jayanti"
+    },
+    {
+     "date": "2025-04-14",
+     "name": "Dr. Baba Saheb Ambedkar Jayanti"
+    },
+    {
+     "date": "2025-04-18",
+     "name": "Good Friday"
+    },
+    {
+     "date": "2025-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2025-06-07",
+     "name": "Bakri Id"
+    },
+    {
+     "date": "2025-07-06",
+     "name": "Muharram"
+    },
+    {
+     "date": "2025-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2025-08-27",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2025-10-02",
+     "name": "Mahatma Gandhi Jayanti / Dussehra"
+    },
+    {
+     "date": "2025-10-21",
+     "name": "Diwali Laxmi Pujan (Muhurat trading session)"
+    },
+    {
+     "date": "2025-10-22",
+     "name": "Diwali-Balipratipada"
+    },
+    {
+     "date": "2025-11-05",
+     "name": "Prakash Gurpurb Sri Guru Nanak Dev"
+    },
+    {
+     "date": "2025-12-25",
+     "name": "Christmas"
+    }
+   ]
+  },
+  "2026": {
+   "official": true,
+   "source": "NSE trading holiday circular for 2026 (equity segment); 15 Jan added for the Maharashtra municipal elections",
+   "holidays": [
+    {
+     "date": "2026-01-15",
+     "name": "Municipal Corporation Election in Maharashtra"
+    },
+    {
+     "date": "2026-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2026-02-15",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2026-03-03",
+     "name": "Holi"
+    },
+    {
+     "date": "2026-03-21",
+     "name": "Id-Ul-Fitr (Ramadan Eid)"
+    },
+    {
+     "date": "2026-03-26",
+     "name": "Shri Ram Navami"
+    },
+    {
+     "date": "2026-03-31",
+     "name": "Shri Mahavir Jayanti"
+    },
+    {
+     "date": "2026-04-03",
+     "name": "Good Friday"
+    },
+    {
+     "date": "2026-04-14",
+     "name": "Dr. Baba Saheb Ambedkar Jayanti"
+    },
+    {
+     "date": "2026-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2026-05-28",
+     "name": "Bakri Id"
+    },
+    {
+     "date": "2026-06-26",
+     "name": "Muharram"
+    },
+    {
+     "date": "2026-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2026-09-14",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2026-10-02",
+     "name": "Mahatma Gandhi Jayanti"
+    },
+    {
+     "date": "2026-10-20",
+     "name": "Dussehra"
+    },
+    {
+     "date": "2026-11-08",
+     "name": "Diwali Laxmi Pujan (Muhurat trading session on this Sunday)"
+    },
+    {
+     "date": "2026-11-10",
+     "name": "Diwali-Balipratipada"
+    },
+    {
+     "date": "2026-11-24",
+     "name": "Prakash Gurpurb Sri Guru Nanak Dev"
+    },
+    {
+     "date": "2026-12-25",
+     "name": "Christmas"
+    }
+   ],
+   "status": "official"
+  },
+  "2027": {
+   "official": false,
+   "status": "tentative",
+   "source": "Tentative list from a broker's calendar (NSE has not published its 2027 circular yet). Moon-based dates (marked *) can move by a day",
+   "holidays": [
+    {
+     "date": "2027-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2027-03-06",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2027-03-10",
+     "name": "Id-Ul-Fitr (Ramzan Eid) *"
+    },
+    {
+     "date": "2027-03-22",
+     "name": "Holi *"
+    },
+    {
+     "date": "2027-03-26",
+     "name": "Good Friday"
+    },
+    {
+     "date": "2027-04-14",
+     "name": "Dr. Baba Saheb Ambedkar Jayanti"
+    },
+    {
+     "date": "2027-04-15",
+     "name": "Shri Ram Navami"
+    },
+    {
+     "date": "2027-04-19",
+     "name": "Shri Mahavir Jayanti"
+    },
+    {
+     "date": "2027-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2027-05-17",
+     "name": "Bakri Id *"
+    },
+    {
+     "date": "2027-06-16",
+     "name": "Muharram *"
+    },
+    {
+     "date": "2027-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2027-09-04",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2027-10-02",
+     "name": "Mahatma Gandhi Jayanti"
+    },
+    {
+     "date": "2027-10-09",
+     "name": "Dussehra"
+    },
+    {
+     "date": "2027-10-29",
+     "name": "Diwali Laxmi Pujan (Muhurat trading expected)"
+    },
+    {
+     "date": "2027-10-30",
+     "name": "Diwali-Balipratipada"
+    },
+    {
+     "date": "2027-11-14",
+     "name": "Guru Nanak Jayanti"
+    },
+    {
+     "date": "2027-12-25",
+     "name": "Christmas"
+    }
+   ]
   }
+ }
 }

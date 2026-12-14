@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from . import auth, calc, report
 
 app = FastAPI(title="SIP Calculator (standalone)")
-VERSION = "V51"
+VERSION = "V52"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 auth.install(app)          # password gate; only active when SIP_PASSWORD is set (hosted use)
@@ -345,14 +345,15 @@ def export_results(data: dict, institution: str | None = None, fund: str | None 
 def market_holidays(year: int | None = None):
     """Market holidays of one year (default: this year), read only, from app/holidays.json."""
     from datetime import date as _d, timedelta as _td
+    allyrs = calc.holiday_data()
     y = year or _d.today().year
-    info = calc.holiday_data().get(str(y))
+    info = allyrs.get(str(y))
     days = []
     for h in (info["holidays"] if info else []):
         d = _d.fromisoformat(h["date"])
         days.append({"date": h["date"], "day": d.strftime("%A"), "name": h["name"], "weekend": d.weekday() >= 5})
     days.sort(key=lambda x: x["date"])
-    return {"year": y, "published": bool(info), "official": bool(info and info.get("official")),
+    return {"year": y, "years": sorted(int(k) for k in allyrs), "published": bool(info), "official": bool(info and info.get("official")),
             "source": info.get("source") if info else None, "today": _d.today().isoformat(),
             "weekday_count": sum(1 for x in days if not x["weekend"]), "weekend_count": sum(1 for x in days if x["weekend"]),
             "holidays": days}

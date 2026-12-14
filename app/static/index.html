@@ -165,7 +165,7 @@
 </style>
 </head>
 <body>
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V51</span></h1>
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V52</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
@@ -242,7 +242,10 @@
       <li><b>Edit</b>: change the fund, start month and year, day or amount. The end date is changed with Stop or Pause instead. The results update by themselves.</li>
       <li><b>Redeem</b>: take money out on a date, either the entire holding or a precise amount.</li>
       <li><b>Switch</b>: move money from this fund into another on a date. A <i>Switch-in</i> line for the new fund appears automatically; use <b>Find fund name</b> inside the panel to pick it.</li>
-      <li><b>Stop</b>: the SIP ended on a date. It keeps its units, which are still valued at today's NAV. <b>Pause</b> / <b>Resume</b>: skip instalments for a while, then continue. The little ✕ on a line under a row removes that stop, pause or redeem.</li>
+      <li><b>Stop</b>: the SIP ended on a date. It keeps its units, which are still valued at today's NAV. The row shows as Stopped. Use the ✕ under the row if you stopped it by mistake.</li>
+      <li><b>Pause</b>: skip instalments for a while. Choose the date the pause starts and either a number of months (1 to 24, the SIP restarts by itself after that) or <i>Manual</i>. Units already bought are kept. While paused the row shows Paused.</li>
+      <li><b>Resume</b>: replaces Pause on a paused SIP. Give the date instalments start again; it must be after the pause date.</li>
+      <li>The little ✕ on a line under a row removes that stop, pause or redeem, and the SIP goes back to how it was.</li>
       <li><b>Remove</b>: deletes the line (asks first). A switch-in line fed by it goes too.</li>
       <li>Drag a row (or use ▲▼ on a phone) to change the order. The order is kept in the results.</li>
     </ul></details>
@@ -305,15 +308,20 @@
 <script>
 /* ---------- Market holidays (read only) ---------- */
 async function openHolidays() {
-  const m = $('holmodal'); m.style.display = 'flex'; $('hol_body').innerHTML = '<p class="muted">Loading…</p>';
-  document.addEventListener('keydown', holEsc);
+  $('holmodal').style.display = 'flex'; document.addEventListener('keydown', holEsc);
+  loadHolidays(null);
+}
+async function loadHolidays(year) {
+  $('hol_body').innerHTML = '<p class="muted">Loading…</p>';
   try {
-    const r = await fetch('/api/holidays'); if (!r.ok) throw new Error(await r.text());
+    const r = await fetch('/api/holidays' + (year ? '?year=' + year : '')); if (!r.ok) throw new Error(await r.text());
     const d = await r.json();
-    $('hol_title').textContent = 'Market holidays ' + d.year;
+    const sel = `<label style="display:inline-flex;gap:6px;align-items:center">Year <select id="hol_year" onchange="loadHolidays(this.value)">${(d.years.includes(d.year) ? d.years : [...d.years, d.year].sort()).map(y => `<option value="${y}"${y === d.year ? ' selected' : ''}>${y}</option>`).join('')}</select></label>`;
+    $('hol_title').innerHTML = 'Market holidays ' + sel;
     if (!d.published) { $('hol_body').innerHTML = `<p>The exchanges have not published the ${d.year} holiday list yet, so only Saturdays and Sundays are treated as closed days for now. This list is filled in as soon as NSE releases its circular, normally in December.</p>`; return; }
     const rows = d.holidays.map(h => `<tr class="${h.date < d.today ? 'muted' : ''}"><td style="white-space:nowrap">${fmtDay(h.date)}</td><td>${h.day}</td><td style="text-align:left">${esc(h.name)}${h.weekend ? ' <span class="muted">(falls on a weekend)</span>' : ''}${h.date === d.today ? ' <b>(today)</b>' : ''}</td></tr>`).join('');
-    $('hol_body').innerHTML = `<p class="muted" style="margin:6px 0">${d.weekday_count} weekday closures` + (d.weekend_count ? ` and ${d.weekend_count} holidays that fall on a weekend` : '') + `. Past dates are greyed. Saturdays and Sundays are always closed.</p>
+    $('hol_body').innerHTML = (d.official ? '' : `<p class="neg" style="margin:6px 0"><b>Tentative.</b> NSE has not published its ${d.year} list yet. Dates marked * follow the moon and can move by a day. This is replaced by the official list when it is out.</p>`) +
+      `<p class="muted" style="margin:6px 0">${d.weekday_count} weekday closures` + (d.weekend_count ? ` and ${d.weekend_count} holidays that fall on a weekend` : '') + `. Past dates are greyed. Saturdays and Sundays are always closed.</p>
       <div class="tw"><table class="res"><thead><tr><th>Date</th><th>Day</th><th style="text-align:left">Holiday</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted" style="margin:8px 0 0">Source: ${esc(d.source || 'NSE')}. Equity segment, which is what mutual fund purchases follow. A SIP due on one of these days is bought on the next trading day.</p>`;
   } catch (e) { console.error(e); $('hol_body').innerHTML = '<p class="neg">Could not load the holiday list.</p>'; }
