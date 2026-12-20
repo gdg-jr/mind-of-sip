@@ -7,13 +7,20 @@ import { isSwitchIn, isLump, lumpDate, nameOf, isStopped, livePause, pausedTip, 
 // Card 2, "SIPs to calculate": the list, the Actions menu of each row and the three Remove all buttons.
 // The rows are always shown sorted (active SIPs first, then by fund name), as on the classic page.
 // 'panel' = {id, mode} of the row whose Edit / Stop / Pause / Resume / Redeem / Switch panel is open; 'menu' = the open Actions menu.
-export default function SipList({ entries, setEntries, status, say, panel, setPanel }) {
+// 'change(list)' stores a changed list AND refreshes the results if there are any (the classic page's afterChange); 'clear(list)' stores the
+// list and clears the results (used by the Remove all buttons). 'controls' = the Calculate / Refresh / Auto refresh buttons shown before the
+// status line; 'next' = the "Next refresh around ..." note; 'hasResults' = results are on screen.
+export default function SipList({ entries, change, clear, status, say, panel, setPanel, controls, next, hasResults }) {
   const [menu, setMenu] = useState(null);   // {id, left, top} or null
   const menuEl = useRef(null);
   const rows = sorted(entries);
 
   // a result from entries.js: an error is shown under the list; a new list replaces the old one and the panel closes
-  const done = (r, ok) => { if (r.error) { say(r.error); return; } setEntries(r.list); setPanel(null); say(ok || ''); };
+  const done = (r, ok) => {
+    if (r.error) { say(r.error); return; }
+    change(r.list); setPanel(null);
+    say(ok === 'saved' ? (hasResults ? 'Saved. Updating the results…' : '') : '');
+  };
 
   // ---- the Actions menu: closes on a click elsewhere, Escape, a resize; the arrow keys move between the items ----
   useEffect(() => {
@@ -47,7 +54,7 @@ export default function SipList({ entries, setEntries, status, say, panel, setPa
   const askRemove = (id) => {
     setMenu(null);
     if (!window.confirm('Are you sure you want to remove this SIP line?')) return;
-    setEntries(removeEntry(entries, id).list); if (panel && panel.id === id) setPanel(null);
+    change(removeEntry(entries, id).list); if (panel && panel.id === id) setPanel(null);
   };
 
   // Remove all / active / dormant, with the same confirmation text as the classic page
@@ -58,7 +65,7 @@ export default function SipList({ entries, setEntries, status, say, panel, setPa
       dormant: hit.length + ' line(s) that have an end date or are one-time (lumpsum or switch-in)' }[which];
     if (!window.confirm('Remove ' + what + '?' + (which === 'all' ? '' : '\nSwitch-in rows fed by a removed SIP go with it.') + '\nThe results and charts are cleared too; click Calculate again afterwards.')) return;
     const l = removeGroup(entries, which).list;
-    setEntries(l); setPanel(null);
+    clear(l); setPanel(null);
     say('Removed ' + what + '. ' + (l.length ? l.length + ' line(s) left. Click Calculate to see the results again.' : 'The list is empty.'));
   };
 
@@ -86,18 +93,18 @@ export default function SipList({ entries, setEntries, status, say, panel, setPa
       </tr>);
     if (!sw && e.end_date) body.push(
       <tr key={e.id + 's'} className="sub"><td colSpan={7}>↳ ⏹ Stopped — no installments after <b>{e.end_date}</b>{' '}
-        <button className="xbtn" onClick={() => setEntries(undoStop(entries, e.id).list)} title="Make the SIP continue again">✕</button></td></tr>);
+        <button className="xbtn" onClick={() => change(undoStop(entries, e.id).list)} title="Make the SIP continue again">✕</button></td></tr>);
     (e.pauses || []).forEach((p, k) => {
       if (p.resume_on && p.resume_on <= todayStr()) return;   // a pause that has ended drops off the list; it still counts in the numbers
       body.push(
         <tr key={e.id + 'p' + k} className="sub"><td colSpan={7}>↳ ⏸ Paused from <b>{p.paused_from}</b> — {p.resume_on
           ? <>resumes <b>{p.resume_on}</b>{p.months ? ` (${p.months} month${p.months > 1 ? 's' : ''})` : ''}</> : 'until you click Resume'}{' '}
-          <button className="xbtn" onClick={() => setEntries(removePause(entries, e.id, k).list)} title="Remove this pause">✕</button></td></tr>);
+          <button className="xbtn" onClick={() => change(removePause(entries, e.id, k).list)} title="Remove this pause">✕</button></td></tr>);
     });
     e.redemptions.forEach((r, k) => body.push(
       <tr key={e.id + 'r' + k} className="sub"><td colSpan={7}>
         ↳ {r.switch_to ? <>Switch to <b>{nameOf(entries, r.switch_to)}</b></> : 'Redeem'} on {r.date} — {r.amount == null ? 'entire holding' : inr(r.amount)}{' '}
-        <button className="xbtn" onClick={() => setEntries(removeRedemption(entries, e.id, k).list)}>✕</button></td></tr>));
+        <button className="xbtn" onClick={() => change(removeRedemption(entries, e.id, k).list)}>✕</button></td></tr>));
     if (panel && panel.id === e.id) body.push(<RowPanel key={e.id + 'panel'} e={e} mode={panel.mode} entries={entries} done={done} close={() => setPanel(null)} />);
   });
 
@@ -108,7 +115,8 @@ export default function SipList({ entries, setEntries, status, say, panel, setPa
         <tbody>{body}</tbody>
       </table>
       <p className="bar">
-        <span style={{ flex: '1 1 140px', minWidth: 0 }}><span id="status">{status}</span></span>
+        {controls}
+        <span style={{ flex: '1 1 140px', minWidth: 0 }}><span id="status">{status}</span> <span id="next" className="muted">{next}</span></span>
         <span id="removeGroup" style={{ marginLeft: 'auto', display: 'flex', gap: 8, flex: 'none' }}>
           <button id="rm_all" className="b-red" disabled={!entries.some(groupPick.all)} onClick={() => askGroup('all')} title="Remove every line">Remove all</button>
           <button id="rm_active" className="b-red" disabled={!entries.some(groupPick.active)} onClick={() => askGroup('active')} title="Remove every ongoing SIP (no end date)">Remove all active</button>

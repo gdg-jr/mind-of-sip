@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V59. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V60. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -321,3 +321,21 @@ Remove all buttons. It behaves exactly like the classic page, with the same mess
   (`AddForm.jsx`, `SipList.jsx`, `RowPanel.jsx`).
 * Not in the preview yet: Find fund name and the fund-name suggestions, the Excel upload and export, Calculate, Results, Charts and SIP Info.
 * Test `ui53.py` runs the same steps on both pages and compares the list, messages, menus, confirmations and saved data.
+
+## V60: React preview, slice 3 (Calculate and the Results / SIP Info tabs)
+
+The preview at `/next` can now calculate. **Calculate**, **Refresh NAVs**, **Auto refresh**, **Export list to Excel**, the **Heads up** strip,
+and the **Results** and **SIP Info** tabs (View selects with the blinking fund picker, Performance, row order with ▲ ▼ or drag, transactions,
+the Excel and PDF exports) work exactly as on the classic page. Changing the list (edit, stop, pause, redeem, switch, remove) refreshes the results.
+
+* The Charts tab shows a note for now; the charts are the next slice. Find fund name and the Excel upload are still on the classic page.
+* Same browser keys as the classic page (`sip-entries`, `sip-calc`, `sip-order`, `sip-tab`), so both pages show the same list and results.
+* The list is kept sorted (active SIPs first, then fund name) before it is sent to the server, because the server numbers the rows (#1, #2 ...)
+  by their place in the list. Both pages must send the same order to show the same row numbers.
+* Code: `frontend/src/useCalculation.js` (the calculation state and timers), `calc.js` (View, order, alert rules), `components/Results.jsx`,
+  `SipInfo.jsx`, `Tables.jsx`, `ViewSelects.jsx`, `FundPicker.jsx`, `Alerts.jsx`.
+* Fix on the classic page too: after **Remove all** the Heads-up strip used to stay on screen; it now goes with the results.
+* Test `ui54.py` runs the same steps on both pages and compares everything on screen, the saved keys and the downloaded file names / cells.
+
+## Rule for every new version
+Important code gets explanatory comments (what it is for, why it is done that way, anything not obvious), so it can be understood later.

@@ -29,7 +29,7 @@ function EditPanel({ e, entries, done, pad, Note, Cancel }) {
     amount: lump ? String(e.amount) : sw ? (red && red.amount != null ? String(red.amount) : '') : String(e.amount),
   });
   const set = (k) => (ev) => setV({ ...v, [k]: ev.target.value });
-  const save = () => done(applyEdit(entries, e.id, v));
+  const save = () => done(applyEdit(entries, e.id, v), 'saved');   // 'saved' lets the list say 'Updating the results…' when results are on screen
   if (lump) return (
     <Panel><div className="row"><strong>Edit lumpsum</strong>
       <label>Fund name<input id="e_name" className="name" value={v.name} onChange={set('name')} /></label>
