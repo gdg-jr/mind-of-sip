@@ -19,3 +19,10 @@ export function download(blob, name) {
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
   URL.revokeObjectURL(url);
 }
+
+// Short money for chart axes and bar ends: ₹950, ₹12k, ₹3.4 L (lakh), ₹1.2 Cr (crore), with a real minus sign for a loss.
+export const short = (v) => {
+  const a = Math.abs(v), s = v < 0 ? '−' : '';
+  return a >= 1e7 ? s + '₹' + (a / 1e7).toFixed(1) + ' Cr' : a >= 1e5 ? s + '₹' + (a / 1e5).toFixed(1) + ' L'
+    : a >= 1e3 ? s + '₹' + (a / 1e3).toFixed(0) + 'k' : s + '₹' + a;
+};

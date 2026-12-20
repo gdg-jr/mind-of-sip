@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V60. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V61. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -339,3 +339,18 @@ the Excel and PDF exports) work exactly as on the classic page. Changing the lis
 
 ## Rule for every new version
 Important code gets explanatory comments (what it is for, why it is done that way, anything not obvious), so it can be understood later.
+
+## V61: React preview, slice 4 (the Charts tab)
+
+The **Charts** tab of the preview at `/next` now works like the classic one: the headline numbers, the invested-vs-value line chart, the
+"where the money went" and "profit / loss" bar charts, the Show / Fund / Graph choices (doughnut, pie, stacked area, columns, lines),
+Compare institutions, the by-institution table and the PNG / PDF downloads. The charts redraw in the right colours when the brightness slider moves,
+and your choices stay put when you refresh the NAVs or switch tabs.
+
+* Code: `frontend/src/components/ChartsTab.jsx` (the screen and its choices), `charts.js` (the Chart.js settings, plugins and graph types),
+  `exportCharts.js` (draws the visible charts onto one picture for PNG / PDF).
+* Each chart is built in its own effect and destroyed when its inputs change, so nothing leaks and the colours are re-read from the CSS variables.
+* The brightness colours are now applied in a layout effect (before the charts read them); this also keeps the Projection chart in step.
+* Test `ui55.py` compares the text, the selects and the **pixels** of every chart on both pages (a few anti-aliasing shades of difference on the
+  line chart are allowed, because the classic page updates that chart in place while React redraws it), then the downloads.
+* Still on the classic page only: Find fund name, the fund-name suggestions and the Excel upload.
