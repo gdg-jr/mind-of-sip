@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V55. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V56. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -284,3 +284,8 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 - Comments only: every source file now explains what each part does, so a developer can pick the project up and keep working on it. This covers the Python files in `app/`, `run_server.py`, `run.bat` (`rem` lines), the three `deploy/*.sh` scripts, `requirements.txt`, `.gitignore`, and `app/static/index.html` (CSS, markup and every script section).
 - No behaviour change. Before and after were compared mechanically: the Python syntax trees (docstrings ignored), the page scripts with comments removed, the CSS and the markup are identical, and the non-comment lines of the scripts and `run.bat` are unchanged. The full test run passes as before.
 - Where to start reading: `app/main.py` (the URLs), `app/calc.py` (the maths), `app/report.py` (Excel / PDF), `app/auth.py` (login), `app/static/index.html` (the page; the script sections are headed by `/* ---------- ... ---------- */` lines).
+
+## V56
+
+- A paused SIP no longer says Ongoing in the End date column. It shows **Paused**, blinking in the orange of the Pause button. Hovering over it says either "Instalments start again on <date> (automatic)" or "Manual resume required: use Actions, then Resume", and mentions the end date if the SIP has one. The text is also shown when the word is focused with the keyboard (`endCell` in `index.html`).
+- A stopped SIP still shows its end date; a running one still shows a blinking green Ongoing.

@@ -98,7 +98,10 @@
   #guidemodal details { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; margin: 6px 0; } #guidemodal summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
   .live { color: #18b04a; font-weight: 700; animation: liveblink 1.3s ease-in-out infinite; }
   @keyframes liveblink { 0%, 100% { opacity: 1; text-shadow: 0 0 7px rgba(24,176,74,.75); } 50% { opacity: .22; text-shadow: none; } }
-  @media (prefers-reduced-motion: reduce) { .live { animation: none; } }
+  /* Paused SIPs blink in the same orange as the Pause button (#f47230) */
+  .paused-live { color: #f47230; font-weight: 700; cursor: help; animation: pausedblink 1.3s ease-in-out infinite; }
+  @keyframes pausedblink { 0%, 100% { opacity: 1; text-shadow: 0 0 7px rgba(244,114,48,.75); } 50% { opacity: .22; text-shadow: none; } }
+  @media (prefers-reduced-motion: reduce) { .live, .paused-live { animation: none; } }
   /* Layout helpers: form rows, positive / negative colours, muted text, the big numbers on top. */
   .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
   .pos { color: var(--pos-text); } .neg { color: var(--neg-text); }
@@ -183,7 +186,7 @@
 </head>
 <body>
 <!-- Header: title and version, brightness control, Close app (local copy only) and Log out (hosted copy only). -->
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V55</span></h1>
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V56</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
@@ -269,7 +272,7 @@
       <li><b>Redeem</b>: take money out on a date, either the entire holding or a precise amount.</li>
       <li><b>Switch</b>: move money from this fund into another on a date. A <i>Switch-in</i> line for the new fund appears automatically; use <b>Find fund name</b> inside the panel to pick it.</li>
       <li><b>Stop</b>: the SIP ended on a date. It keeps its units, which are still valued at today's NAV. The row shows as Stopped. Use the ✕ under the row if you stopped it by mistake.</li>
-      <li><b>Pause</b>: skip instalments for a while. Choose the date the pause starts and either a number of months (1 to 24, the SIP restarts by itself after that) or <i>Manual</i>. Units already bought are kept. While paused the row shows Paused.</li>
+      <li><b>Pause</b>: skip instalments for a while. Choose the date the pause starts and either a number of months (1 to 24, the SIP restarts by itself after that) or <i>Manual</i>. Units already bought are kept. While paused the End date column shows a blinking orange <b>Paused</b> (the colour of the Pause button). Hover over it to see whether the SIP restarts by itself on a date or needs a manual Resume.</li>
       <li><b>Resume</b>: replaces Pause on a paused SIP. Give the date instalments start again; it must be after the pause date.</li>
       <li>The little ✕ on a line under a row removes that stop, pause or redeem, and the SIP goes back to how it was.</li>
       <li><b>Remove</b>: deletes the line (asks first). A switch-in line fed by it goes too.</li>
@@ -584,6 +587,17 @@ function addMonthsISO(iso, n) {   // iso date + n months; the day is clamped to 
   const last = new Date(ny, nm + 1, 0).getDate();
   return `${ny}-${String(nm + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
 }
+// What the End date column shows: the date if the SIP was stopped, 'Paused' (blinking orange, with a hover note) while a pause is on,
+// otherwise the end date if one is set, otherwise 'Ongoing'.
+function endCell(e) {
+  const t = todayStr(), p = (e.pauses || []).find(x => x.paused_from <= t && (!x.resume_on || t < x.resume_on));
+  if (p && !isStopped(e)) {
+    const tip = p.resume_on ? `Paused from ${p.paused_from}. Instalments start again on ${p.resume_on} (automatic, no action needed).`
+                            : `Paused from ${p.paused_from}. Manual resume required: use Actions, then Resume.`;
+    return `<span class="paused-live" tabindex="0" title="${esc(tip + (e.end_date ? ' The SIP ends on ' + e.end_date + '.' : ''))}">Paused</span>`;
+  }
+  return e.end_date || '<span class="live">Ongoing</span>';
+}
 const openPause = e => [...(e.pauses || [])].reverse().find(p => !p.resume_on || (p.paused_from <= todayStr() && todayStr() < p.resume_on));
 function sortEntries() {   // active SIPs first, then by fund name (then start date)
   entries.sort((a, b) => (isActive(b) - isActive(a)) || a.fund_name.toLowerCase().localeCompare(b.fund_name.toLowerCase()) ||
@@ -606,7 +620,7 @@ function render() {
     rows.push(`<tr><td class="muted num">${n + 1}</td><td class="fn">${sw ? '<span class="tag">Switch-in</span>' : ''}${esc(e.fund_name)}${sw ? `<br><span class="muted">from ${esc(nameOf(e.switched_from))}</span>` : ''}</td>
       <td class="f" data-label="Start">${e.start_month}/${e.start_year}</td><td class="f" data-label="Day">${e.day_of_month}</td>
       <td class="f" data-label="Amount">${sw ? '<span class="muted">switched amount</span>' : inr(e.amount)}</td>
-      <td class="f" data-label="End date">${sw ? '–' : (e.end_date || '<span class="live">Ongoing</span>')}</td>
+      <td class="f" data-label="End date">${sw ? '–' : endCell(e)}</td>
       <td class="act"><button class="actbtn" onclick="openActions('${e.id}', this)" aria-haspopup="menu" title="Edit, redeem, switch, stop, pause or remove this row">Actions ▾</button></td></tr>`);
     if (!sw && e.end_date) rows.push(`<tr class="sub"><td colspan="7">↳ ⏹ Stopped — no installments after <b>${e.end_date}</b>
       <button class="xbtn" onclick="undoStop('${e.id}')" title="Make the SIP continue again">✕</button></td></tr>`);
