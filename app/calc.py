@@ -525,7 +525,8 @@ def calculate_entry(e, by_id, today):
     # Step 1: list every purchase. A lump sum (switch-in) is one buy; a SIP is one buy per month, skipping paused months.
     # ---- purchases
     if lumpsum:
-        d = date(int(e["start_year"]), int(e["start_month"]), int(e["day_of_month"]))
+        y, m = int(e["start_year"]), int(e["start_month"])
+        d = date(y, m, min(int(e["day_of_month"]), calendar.monthrange(y, m)[1]))   # day 31 in a 30-day month means the last day
         switched = bool(e.get("switched_from"))
         amt = e.get("_proceeds") if switched else e.get("amount")
         buys = [(d, float(amt), switched)] if amt and d <= today else []
@@ -657,6 +658,7 @@ def calculate_entry(e, by_id, today):
         # The result row sent to the page. Keys starting with '_' are private working data, removed before the answer leaves (see run()).
         "id": e["id"],
         "kind": e.get("kind", "sip"),
+        "is_switch_in": bool(e.get("switched_from")),     # a one-time row is either a Switch-in (true) or a plain Lumpsum (false)
         "first_sip_date": first_sip,
         "last_sip_date": prev_sip,
         "next_sip_date": next_sip.isoformat() if next_sip else None,

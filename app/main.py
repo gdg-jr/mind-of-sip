@@ -20,7 +20,7 @@ from . import auth, calc, report
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here AND in index.html (id="verLabel") when you release.
-VERSION = "V56"
+VERSION = "V57"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -42,8 +42,8 @@ README_LINES = [
     ["How this file works"],
     [""],
     ["Sheet SIPs: one row per SIP. # is its number; the Redemptions sheet points at it."],
-    ["  Type = SIP (monthly) or Switch-in (a one-time buy created by a switch)."],
-    ["  End Date blank = SIP still running. Switch-in rows need no Amount: it is whatever the switch brought in."],
+    ["  Type = SIP (monthly), Lumpsum (one investment on the given Start Year / Month / Day) or Switch-in (a one-time buy created by a switch)."],
+    ["  End Date blank = SIP still running (leave it blank for a Lumpsum). Lumpsum rows need an Amount; Switch-in rows need none: it is whatever the switch brought in."],
     ["  Switched From # = the # of the SIP the switch-in came out of."],
     [""],
     ["Sheet Redemptions: one row per redemption or switch."],
@@ -94,10 +94,11 @@ class Pause(BaseModel):
     months: Optional[int] = None        # how long it was set to last (for display only)
 
 
-# One line of 'SIPs to calculate': a monthly SIP, or a one-time buy (kind='lumpsum') created by a switch.
+# One line of 'SIPs to calculate': a monthly SIP, or a one-time buy (kind='lumpsum'). A one-time buy is a Switch-in when
+# switched_from is set (it was created by a switch) and a plain Lumpsum otherwise (one investment the user made on the given date).
 class Entry(BaseModel):
     id: Optional[str] = None
-    kind: str = "sip"                   # "sip" or "lumpsum" (a switch-in)
+    kind: str = "sip"                   # "sip", or "lumpsum" (a switch-in or a plain one-time investment, see above)
     fund_name: str
     start_year: int
     start_month: int
@@ -212,7 +213,10 @@ async def upload(file: UploadFile = File(...)):
             "day_of_month": int(get(row, "day")), "amount": _num(get(row, "amount")),
             "end_date": _iso(get(row, "end")), "redemptions": [], "pauses": [], "switched_from": None,
         }
-        if str(get(row, "type") or "").strip().lower().startswith("switch"):
+        kind_text = str(get(row, "type") or "").strip().lower()
+        if kind_text.startswith("lump"):       # one investment on the date given; no end date, keeps its Amount
+            entry.update(kind="lumpsum", end_date=None)
+        elif kind_text.startswith("switch"):
             entry.update(kind="lumpsum", amount=None, end_date=None)
             if get(row, "src") not in (None, ""):
                 entry["switched_from"] = rid(int(get(row, "src")))
@@ -334,7 +338,10 @@ def export(entries: list[Entry]):
         for p in e.pauses:
             pauses.append([i, e.fund_name, calc.parse_end_date(p.paused_from),
                            calc.parse_end_date(p.resume_on), p.months])
-        if e.kind == "lumpsum":
+        if e.kind == "lumpsum" and not e.switched_from:      # a plain lumpsum keeps its amount and has no end date
+            rows.append([e.fund_name, e.start_year, e.start_month, e.day_of_month, e.amount,
+                         None, "Lumpsum", None])
+        elif e.kind == "lumpsum":
             rows.append([e.fund_name, e.start_year, e.start_month, e.day_of_month, None,
                          None, "Switch-in", no_of.get(e.switched_from)])
         else:
@@ -356,6 +363,8 @@ def template():
         ["Parag Parikh Flexi Cap Fund Direct Growth", 2023, 6, 10, 3000, None, "SIP", None],
         ["SBI Bluechip Fund Direct Growth", 2021, 3, 15, 2000, date(2023, 12, 31), "SIP", None],
         ["HDFC Small Cap Fund Direct Growth", 2026, 1, 15, None, None, "Switch-in", 1],
+        # a Lumpsum: one investment on the date given, with its Amount and no End Date (last row, so the # numbers above stay as they are)
+        ["Axis Bluechip Fund Direct Growth", 2024, 8, 12, 50000, None, "Lumpsum", None],
     ]
     reds = [
         [2, "Parag Parikh Flexi Cap Fund Direct Growth", "Redeem", date(2025, 6, 10), 10000, None, None],

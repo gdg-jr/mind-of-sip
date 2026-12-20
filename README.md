@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V56. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V57. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -289,3 +289,10 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 
 - A paused SIP no longer says Ongoing in the End date column. It shows **Paused**, blinking in the orange of the Pause button. Hovering over it says either "Instalments start again on <date> (automatic)" or "Manual resume required: use Actions, then Resume", and mentions the end date if the SIP has one. The text is also shown when the word is focused with the keyboard (`endCell` in `index.html`).
 - A stopped SIP still shows its end date; a running one still shows a blinking green Ongoing.
+
+## V57
+
+- New **Add Lumpsum** button next to Add SIP: records one investment on the date given by Start year / Start month / Day of month, with the amount. It does not repeat. The End date box is not used for it.
+- A lumpsum row carries a blue **Lumpsum** tag (the orange tag stays for Switch-in). Its End date column shows the investment date, because a lumpsum ends the day it starts. It can be edited, redeemed from, switched or removed; Stop and Pause are not offered. A date in the future is refused.
+- A one-time row is `kind: "lumpsum"`; it is a Switch-in when `switched_from` is set and a plain Lumpsum otherwise (`isSwitchIn` / `isLump` in `index.html`). The calculation already handled one-time buys, so the only change in `calc.py` is that day 31 in a shorter month means the last day, and results now carry `is_switch_in`.
+- Excel: Type may now be `Lumpsum` (Amount required, End Date blank), on upload, export and in the template (a sample row was added at the end). Results show "Lumpsum (one-time)" in the Type / status column and in the Excel / PDF exports.

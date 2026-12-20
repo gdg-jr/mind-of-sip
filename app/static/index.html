@@ -180,13 +180,15 @@
   .seg button { border: 0; border-radius: 0; margin: 0; background: transparent; padding: 6px 12px; }
   .seg button[aria-pressed="true"] { background: var(--series-1); color: #fff; }
   .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--series-2); color: var(--series-2); margin-right: 6px; }
+  /* The Lumpsum tag next to a fund name: same shape as the orange Switch-in tag, in blue */
+  .tag.lump { border-color: var(--series-1); color: var(--series-1); }
   .xbtn { padding: 0 6px !important; margin-left: 8px !important; }
   .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: baseline; }
 </style>
 </head>
 <body>
 <!-- Header: title and version, brightness control, Close app (local copy only) and Log out (hosted copy only). -->
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V56</span></h1>
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V57</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
@@ -204,6 +206,7 @@
     <label>Amount (₹)<input id="f_amt" type="number" value="5000" style="width:90px"></label>
     <label>End date <span class="muted">(blank = ongoing)</span><input id="f_end" type="date"></label>
     <button onclick="addRow()">Add SIP</button>
+    <button onclick="addLump()" title="Record ONE investment made on the date given (start year, month and day). It does not repeat every month. The End date box is not used.">Add Lumpsum</button>
     <button class="b-blue" onclick="openFinder()" title="Browse every fund in the source, by institution, and pick one">Find fund name</button>
     <button onclick="openHolidays()" title="Days the market is closed, year by year">Market Holidays</button>
     <button class="b-blue" onclick="openProj()" title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
@@ -236,7 +239,7 @@
       <!-- Remove all / Remove all active / Remove all dormant (they stay greyed out when there is nothing of that kind). -->
       <button id="rm_all" class="b-red" onclick="removeGroup('all')" title="Remove every line">Remove all</button>
       <button id="rm_active" class="b-red" onclick="removeGroup('active')" title="Remove every ongoing SIP (no end date)">Remove all active</button>
-      <button id="rm_dormant" class="b-red" onclick="removeGroup('dormant')" title="Remove every SIP that has an end date and every one-time switch-in">Remove all dormant</button>
+      <button id="rm_dormant" class="b-red" onclick="removeGroup('dormant')" title="Remove every SIP that has an end date and every one-time line (lumpsum or switch-in)">Remove all dormant</button>
     </span>
   </p>
 </div>
@@ -263,6 +266,7 @@
     <details><summary>1. Add SIPs</summary><ul class="guide">
       <li><b>Fund name</b>: type a few words; suggestions come from the live fund list. Pick the <i>Direct Growth</i> plan unless you hold another one.</li>
       <li><b>Add SIP</b>: puts the line in your list. Nothing is calculated until you click Calculate.</li>
+      <li><b>Add Lumpsum</b>: records ONE investment made on the date given by Start year, Start month and Day. It does not repeat every month, and the End date box is not used. The line carries a blue <i>Lumpsum</i> tag, and its End date column shows the investment date. Like a SIP buy, it uses that day's NAV, or the next working day's if the market was closed. A lumpsum can be edited, redeemed from, switched or removed, but it cannot be stopped or paused. It cannot be dated in the future.</li>
       <li><b>Find fund name</b>: opens a full page with every fund. Pick an institution (type in the small box to shorten that list), type search words, tick or untick <i>Direct plans, Growth option only</i>, page through (20 per page) and press <b>Select</b>. The name is filled in for you and you return to the main page. <b>Return to main page</b> goes back without choosing.</li>
       <li><b>Market Holidays</b>: shows the days the market is closed this year. A SIP due on one of them is bought on the next trading day.</li>
       <li><b>Upload Excel / Download template</b>: the template explains the layout (a SIPs sheet, plus an optional Redemptions sheet). Uploading replaces the current list after asking you.</li>
@@ -282,7 +286,7 @@
       <li><b>Calculate</b>: works out everything and opens the Results tab.</li>
       <li><b>Refresh NAVs</b>: fetches the latest prices and updates every number, keeping the tab and selections you are on. <b>Auto refresh</b> does this on a timer (1, 5, 10 or 30 minutes).</li>
       <li><b>Export list to Excel</b>: saves your list in the same layout the upload accepts, so you can load it again later.</li>
-      <li><b>Remove all</b> / <b>Remove all active</b> (ongoing SIPs) / <b>Remove all dormant</b> (SIPs with an end date and one-time switch-ins): ask first, and clear the results. A button is greyed out when there is nothing of that kind.</li>
+      <li><b>Remove all</b> / <b>Remove all active</b> (ongoing SIPs) / <b>Remove all dormant</b> (SIPs with an end date, lumpsums and one-time switch-ins): ask first, and clear the results. A button is greyed out when there is nothing of that kind.</li>
     </ul></details>
     <details><summary>Results tab</summary><ul class="guide">
       <li><b>Show</b> and <b>Fund</b>: look at everything combined, one institution, or one fund. Charts, SIP Info and the exports follow your choice. Funds with a running SIP are green and blink.</li>
@@ -607,6 +611,12 @@ function sortEntries() {   // active SIPs first, then by fund name (then start d
 function saveList() { try { localStorage.setItem('sip-entries', JSON.stringify(entries)); } catch (e) {} }   // so a browser refresh keeps the list
 function saveOrder() { try { localStorage.setItem('sip-order', JSON.stringify(order)); } catch (e) {} }
 // Which entries each 'Remove all ...' button removes.
+// A one-time line (kind 'lumpsum') is either a Switch-in (it has switched_from: money that came out of another fund) or a plain Lumpsum
+// (an investment the user made once on the date given; no switched_from). isSwitchIn / isLump tell the two apart.
+const isSwitchIn = e => e.kind === 'lumpsum' && !!e.switched_from;
+const isLump = e => e.kind === 'lumpsum' && !e.switched_from;
+const pad2 = n => String(n).padStart(2, '0');
+const lumpDate = e => e.start_year + '-' + pad2(e.start_month) + '-' + pad2(e.day_of_month);   // the day the lumpsum was invested
 const groupPick = {all: e => true, active: e => e.kind === 'sip' && !e.end_date, dormant: e => e.kind === 'lumpsum' || !!e.end_date};
 function updateRemoveButtons() {   // greyed out when the list has nothing of that kind
   for (const k of ['all', 'active', 'dormant']) { const b = $('rm_' + k); if (b) b.disabled = !entries.some(groupPick[k]); }
@@ -616,11 +626,12 @@ function render() {
   sortEntries(); saveList(); updateRemoveButtons(); sugHide();
   const rows = [];
   entries.forEach((e, n) => {
-    const sw = e.kind === 'lumpsum';
-    rows.push(`<tr><td class="muted num">${n + 1}</td><td class="fn">${sw ? '<span class="tag">Switch-in</span>' : ''}${esc(e.fund_name)}${sw ? `<br><span class="muted">from ${esc(nameOf(e.switched_from))}</span>` : ''}</td>
+    // sw = any one-time line; a lumpsum ends the day it starts, so its End date column shows its own date
+    const sw = e.kind === 'lumpsum', si = isSwitchIn(e), lump = isLump(e);
+    rows.push(`<tr><td class="muted num">${n + 1}</td><td class="fn">${si ? '<span class="tag">Switch-in</span>' : lump ? '<span class="tag lump">Lumpsum</span>' : ''}${esc(e.fund_name)}${si ? `<br><span class="muted">from ${esc(nameOf(e.switched_from))}</span>` : ''}</td>
       <td class="f" data-label="Start">${e.start_month}/${e.start_year}</td><td class="f" data-label="Day">${e.day_of_month}</td>
-      <td class="f" data-label="Amount">${sw ? '<span class="muted">switched amount</span>' : inr(e.amount)}</td>
-      <td class="f" data-label="End date">${sw ? '–' : endCell(e)}</td>
+      <td class="f" data-label="Amount">${si ? '<span class="muted">switched amount</span>' : inr(e.amount)}</td>
+      <td class="f" data-label="End date">${lump ? lumpDate(e) : sw ? '–' : endCell(e)}</td>
       <td class="act"><button class="actbtn" onclick="openActions('${e.id}', this)" aria-haspopup="menu" title="Edit, redeem, switch, stop, pause or remove this row">Actions ▾</button></td></tr>`);
     if (!sw && e.end_date) rows.push(`<tr class="sub"><td colspan="7">↳ ⏹ Stopped — no installments after <b>${e.end_date}</b>
       <button class="xbtn" onclick="undoStop('${e.id}')" title="Make the SIP continue again">✕</button></td></tr>`);
@@ -637,9 +648,16 @@ function render() {
 const MONTH_OPTS = '<option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option>';
 // The Edit panel of a row (applyEdit saves it back into 'entries').
 function editPanel(e) {
-  const sw = e.kind === 'lumpsum', src = sw ? byId(e.switched_from) : null, red = src ? src.redemptions.find(r => r.switch_to === e.id) : null;
+  const sw = isSwitchIn(e), src = sw ? byId(e.switched_from) : null, red = src ? src.redemptions.find(r => r.switch_to === e.id) : null;
   const pad = n => String(n).padStart(2, '0');
   const cancel = '<button onclick="openPanel=null;render()">Cancel</button>';
+  // a plain lumpsum: fund, the one date it was invested and the amount
+  if (isLump(e)) return `<tr class="panel"><td colspan="7"><div class="row"><strong>Edit lumpsum</strong>
+    <label>Fund name<input id="e_name" class="name" value="${esc(e.fund_name)}"></label><button type="button" class="b-blue" onclick="openFinder('e_name')" title="Browse every fund and pick one">Find fund name</button>
+    <label>Date invested<input id="e_date" type="date" value="${lumpDate(e)}"></label>
+    <label>Amount (₹)<input id="e_amt" type="number" min="1" value="${e.amount}" style="width:110px"></label>
+    <button class="primary" onclick="applyEdit()">Save</button>${cancel}</div>
+    <p class="muted" style="margin:6px 0 0">A lumpsum is one investment on one date. If that day has no NAV (weekend or holiday) the next working day's NAV is used.</p></td></tr>`;
   if (sw) return `<tr class="panel"><td colspan="7"><div class="row"><strong>Edit switch-in</strong>
     <label>Fund switched to<input id="e_name" class="name" value="${esc(e.fund_name)}"></label><button type="button" class="b-blue" onclick="openFinder('e_name')" title="Browse every fund and pick one">Find fund name</button>
     <label>Switch date<input id="e_date" type="date" value="${e.start_year}-${pad(e.start_month)}-${pad(e.day_of_month)}"></label>
@@ -656,10 +674,16 @@ function editPanel(e) {
     <p class="muted" style="margin:6px 0 0">The end date is changed with the Stop and Pause buttons${e.end_date ? ' (currently ' + e.end_date + ')' : ''}. Redemptions and switches under the row keep their own dates.</p></td></tr>`;
 }
 function applyEdit() {
-  const e = byId(openPanel.id), sw = e.kind === 'lumpsum', say = m => { status_.textContent = m; };
+  const e = byId(openPanel.id), sw = isSwitchIn(e), say = m => { status_.textContent = m; };
   const name = ($('e_name').value || '').trim();
   if (!name) return say('Enter the fund name.');
-  if (sw) {
+  if (isLump(e)) {   // save a plain lumpsum: validate with the same rules as Add Lumpsum
+    const d = $('e_date').value, a = +$('e_amt').value; if (!d) return say('Pick the date of the investment.');
+    if (!(a > 0)) return say('Enter an amount above zero.');
+    if (d > todayStr()) return say('That date is in the future. A lumpsum must already have been invested.');
+    const [y, m, dd] = d.split('-').map(Number);
+    Object.assign(e, {fund_name: name, start_year: y, start_month: m, day_of_month: dd, amount: a});
+  } else if (sw) {
     const d = $('e_date').value; if (!d) return say('Pick the switch date.');
     const a = $('e_amt').value.trim(); if (a !== '' && !(+a > 0)) return say('Enter an amount above zero, or leave it blank for the entire holding.');
     const [y, m, dd] = d.split('-').map(Number), src = byId(e.switched_from), red = src && src.redemptions.find(r => r.switch_to === e.id);
@@ -775,11 +799,11 @@ function removeEntry(id, quiet) {
   if (!quiet) afterChange();
 }
 function removeGroup(which) {
-  // active = ongoing SIPs (no end date); dormant = SIPs with an end date, and one-time switch-ins
+  // active = ongoing SIPs (no end date); dormant = SIPs with an end date, and one-time lines (lumpsums and switch-ins)
   const pick = groupPick[which];
   const hit = entries.filter(pick);
   if (!hit.length) { status_.textContent = which === 'all' ? 'The list is already empty.' : 'No ' + which + ' lines to remove.'; return; }
-  const what = {all: 'ALL ' + hit.length + ' SIP line(s)', active: hit.length + ' ongoing SIP line(s) (no end date)', dormant: hit.length + ' line(s) that have an end date or are one-time switch-ins'}[which];
+  const what = {all: 'ALL ' + hit.length + ' SIP line(s)', active: hit.length + ' ongoing SIP line(s) (no end date)', dormant: hit.length + ' line(s) that have an end date or are one-time (lumpsum or switch-in)'}[which];
   if (!confirm('Remove ' + what + '?' + (which === 'all' ? '' : '\nSwitch-in rows fed by a removed SIP go with it.') + '\nThe results and charts are cleared too; click Calculate again afterwards.')) return;
   hit.forEach(e => { if (byId(e.id)) removeEntry(e.id, true); });
   openPanel = null; clearResults(); render();
@@ -793,6 +817,25 @@ function addRow() {
     day_of_month: +$('f_day').value, amount: +$('f_amt').value, end_date: $('f_end').value || null
   });
   $('f_name').value = ''; $('f_end').value = ''; render();
+}
+// The 'Add Lumpsum' button: one investment on the date given by Start year / Start month / Day of month. It has no end date of its own;
+// the list shows the investment date in the End date column. Checks the form first, so a bad date never reaches the calculation.
+function addLump() {
+  const name = $('f_name').value.trim(), y = +$('f_year').value, m = +$('f_month').value, d = +$('f_day').value, a = +$('f_amt').value;
+  const say = t => { status_.textContent = t; };
+  if (!name) return say('Enter the fund name.');
+  if (!(y >= 1990 && y <= 2100)) return say('Enter a start year between 1990 and 2100.');
+  // JavaScript rolls an impossible day over into the next month (31 Feb becomes 3 Mar), so a different month means the day does not exist.
+  const dt = new Date(y, m - 1, d);
+  if (!(d >= 1) || dt.getMonth() !== m - 1) return say('That day does not exist in that month. Check the day of the month.');
+  if (!(a > 0)) return say('Enter an amount above zero.');
+  if (y + '-' + pad2(m) + '-' + pad2(d) > todayStr()) return say('That date is in the future. A lumpsum must already have been invested.');
+  // kind 'lumpsum' with no switched_from = a plain Lumpsum; there is no end_date, the list shows lumpDate() in that column.
+  entries.push({id: newId(), kind: 'lumpsum', redemptions: [], pauses: [], switched_from: null,
+                fund_name: name, start_year: y, start_month: m, day_of_month: d, amount: a, end_date: null});
+  const hadEnd = !!$('f_end').value;   // an End date typed for a lumpsum is not used; say so instead of ignoring it silently
+  $('f_name').value = ''; $('f_end').value = ''; render();
+  say('Lumpsum added' + (hadEnd ? ' (the End date box is not used for a lumpsum)' : '') + '. Click Calculate to see the results.');
 }
 // The small menu opened by a row's Actions button (Edit, Redeem, Switch, Stop, Pause, Resume, Remove).
 /* ---------- the Actions menu of a row ---------- */
@@ -1011,7 +1054,8 @@ function dropRow(target) {
 }
 // Small text helpers for the result tables: '–' for empty values, the status text, and the cells for the money columns.
 const dash = v => v === null || v === undefined ? '–' : v;
-const stat = x => x.kind === 'lumpsum' ? 'Switch-in (one-time)' : (x.paused ? 'Paused' + (x.pause_to ? ' until ' + x.pause_to : ' (until resumed)') : x.active_sip ? 'Active SIP' : 'Stopped') +
+// Status text for a results row: one-time rows read 'Switch-in' or 'Lumpsum' (is_switch_in comes from calc.py), then Paused / Active SIP / Stopped.
+const stat = x => x.kind === 'lumpsum' ? (x.is_switch_in ? 'Switch-in' : 'Lumpsum') + ' (one-time)' : (x.paused ? 'Paused' + (x.pause_to ? ' until ' + x.pause_to : ' (until resumed)') : x.active_sip ? 'Active SIP' : 'Stopped') +
   (x.status === 'Fully redeemed' ? ' · fully redeemed' : '');
 function numCells(s) {
   return `<td>${inr(s.invested)}</td><td>${s.redeemed ? inr(s.redeemed) : '–'}</td><td>${inr(s.current_value)}</td>
