@@ -83,7 +83,7 @@ def moves_text(s, sep="; ", esc=lambda t: t):
 # Short status text used in the 'Type / status' column.
 def _sip_status(s):
     if s.get("kind") == "lumpsum":
-        return "Switch-in (one-time)"
+        return ("Switch-in" if s.get("is_switch_in") else "Lumpsum") + " (one-time)"
     if s.get("paused"):
         return "Paused" + (f" until {s['pause_to']}" if s.get("pause_to") else " (until resumed)")
     return "Active SIP" if s.get("active_sip") else "Stopped"
