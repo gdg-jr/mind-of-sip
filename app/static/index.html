@@ -825,10 +825,12 @@ function addLump() {
   const say = t => { status_.textContent = t; };
   if (!name) return say('Enter the fund name.');
   if (!(y >= 1990 && y <= 2100)) return say('Enter a start year between 1990 and 2100.');
+  // JavaScript rolls an impossible day over into the next month (31 Feb becomes 3 Mar), so a different month means the day does not exist.
   const dt = new Date(y, m - 1, d);
   if (!(d >= 1) || dt.getMonth() !== m - 1) return say('That day does not exist in that month. Check the day of the month.');
   if (!(a > 0)) return say('Enter an amount above zero.');
   if (y + '-' + pad2(m) + '-' + pad2(d) > todayStr()) return say('That date is in the future. A lumpsum must already have been invested.');
+  // kind 'lumpsum' with no switched_from = a plain Lumpsum; there is no end_date, the list shows lumpDate() in that column.
   entries.push({id: newId(), kind: 'lumpsum', redemptions: [], pauses: [], switched_from: null,
                 fund_name: name, start_year: y, start_month: m, day_of_month: d, amount: a, end_date: null});
   const hadEnd = !!$('f_end').value;   // an End date typed for a lumpsum is not used; say so instead of ignoring it silently
@@ -1052,6 +1054,7 @@ function dropRow(target) {
 }
 // Small text helpers for the result tables: '–' for empty values, the status text, and the cells for the money columns.
 const dash = v => v === null || v === undefined ? '–' : v;
+// Status text for a results row: one-time rows read 'Switch-in' or 'Lumpsum' (is_switch_in comes from calc.py), then Paused / Active SIP / Stopped.
 const stat = x => x.kind === 'lumpsum' ? (x.is_switch_in ? 'Switch-in' : 'Lumpsum') + ' (one-time)' : (x.paused ? 'Paused' + (x.pause_to ? ' until ' + x.pause_to : ' (until resumed)') : x.active_sip ? 'Active SIP' : 'Stopped') +
   (x.status === 'Fully redeemed' ? ' · fully redeemed' : '');
 function numCells(s) {

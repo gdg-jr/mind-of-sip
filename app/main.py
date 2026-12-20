@@ -363,6 +363,7 @@ def template():
         ["Parag Parikh Flexi Cap Fund Direct Growth", 2023, 6, 10, 3000, None, "SIP", None],
         ["SBI Bluechip Fund Direct Growth", 2021, 3, 15, 2000, date(2023, 12, 31), "SIP", None],
         ["HDFC Small Cap Fund Direct Growth", 2026, 1, 15, None, None, "Switch-in", 1],
+        # a Lumpsum: one investment on the date given, with its Amount and no End Date (last row, so the # numbers above stay as they are)
         ["Axis Bluechip Fund Direct Growth", 2024, 8, 12, 50000, None, "Lumpsum", None],
     ]
     reds = [

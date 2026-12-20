@@ -83,6 +83,7 @@ def moves_text(s, sep="; ", esc=lambda t: t):
 # Short status text used in the 'Type / status' column.
 def _sip_status(s):
     if s.get("kind") == "lumpsum":
+        # A one-time row is a Switch-in (money that came from another fund) or a plain Lumpsum (one investment the user made).
         return ("Switch-in" if s.get("is_switch_in") else "Lumpsum") + " (one-time)"
     if s.get("paused"):
         return "Paused" + (f" until {s['pause_to']}" if s.get("pause_to") else " (until resumed)")
