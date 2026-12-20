@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V62. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V63. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -362,3 +362,10 @@ the Find fund name page (`FundFinder.jsx`: search words, institution list, Direc
 the template link. The main page stays mounted (only hidden) while the finder is open, so a half-filled panel keeps its text.
 The finder's debounced search reads the newest state through a ref, so a tick changed during the 300 ms wait is not undone.
 Test: `ui56.py` runs the same steps on the classic page and `/next` and compares text, keys, confirm messages and status lines.
+
+## V63: React preview, slice 6 (page furniture) and the "Lumpsum" label
+
+- React page now has the logo with the Guide button beside it, "(standalone, no login)", Close app (local copy), Log out (hosted copy) and the disclaimer line, laid out like the classic page.
+- `main.jsx` handles `?fresh` (just signed in: the saved list is cleared before the page reads it) and sends any 401 answer to `/login`.
+- A Lumpsum line's one-time purchase now reads **Lumpsum** instead of Buy in the Transactions tables (both pages), the Excel exports and the PDFs. The server marks it with `"lump": true` on the record (`app/calc.py`); SIP instalments still read Buy.
+- Test: `ui57.py` compares the whole page text for the local, no-shutdown and hosted modes, logo/Guide position, Log out, Close app, `?fresh`, the 401 redirect and the Lumpsum label.

@@ -17,7 +17,7 @@ import { applyLevel, savedLevel, saveLevel } from './theme.js';
 
 // The React version of the page, built slice by slice. So far: the header, the brightness control, the three windows (Projection,
 // Market Holidays, Guide), the Add SIP / Add Lumpsum form, the SIP list with its Actions menu, Calculate / Refresh NAVs / Auto refresh,
-// the Heads-up strip and the Results, Charts and SIP Info tabs, Find fund name with the suggestions, and the Excel upload. The page furniture (logo, Log out, Close app, disclaimer) is still on the classic page at '/'.
+// the Heads-up strip and the Results, Charts and SIP Info tabs, Find fund name with the suggestions, and the Excel upload. Page furniture: logo, Log out / Close app, disclaimer, ?fresh and the 401 redirect (the last two live in main.jsx).
 export default function App() {
   const [level, setLevel] = useState(savedLevel);       // brightness 0..100, remembered in this browser
   const [open, setOpen] = useState(null);                // which window is open: 'proj' | 'hol' | 'guide' | null
@@ -92,11 +92,26 @@ export default function App() {
   // version and mode from the server (the same call the classic page makes)
   useEffect(() => { fetch('/api/config').then((r) => r.json()).then(setConfig).catch(() => {}); }, []);
 
+  // Log out (hosted copy): end the session, then go to the sign-in page. Close app (local copy): stop the local server and show a goodbye page.
+  const [closed, setClosed] = useState(false);
+  const logout = async () => { try { await fetch('/logout', { method: 'POST' }); } catch (e) {} location.href = '/login'; };
+  const closeApp = async () => {
+    if (!window.confirm('Close the app? Your list stays saved in this browser. Export it to Excel if you want a backup copy.')) return;
+    try { await fetch('/api/shutdown', { method: 'POST', headers: { 'X-SIP-Action': 'close' } }); } catch (e) {}
+    setClosed(true);
+    window.close();   // works only if the browser allows it; the message covers the rest
+  };
+
   const close = () => setOpen(null);
   // 'Use my current SIPs' in Projection: the monthly total of running SIPs and what they are worth now, from the combined result
   const c = calc.data && calc.data.combined;
   const current = c && c.monthly_total ? { monthly: c.monthly_total, value: c.current_value } : null;
   const nextNote = calc.nextAt ? 'Next refresh around ' + calc.nextAt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST' : '';
+
+  // after Close app the page is replaced by a short goodbye (same words as the classic page)
+  if (closed) return (
+    <div style={{ maxWidth: 520, margin: '15vh auto', font: '16px system-ui,sans-serif', textAlign: 'center' }}>
+      <h2>SIP Calculator has closed</h2><p>The app stopped cleanly and the black window closes by itself. You can close this tab now.</p></div>);
 
   // the main page stays mounted (so half-filled panels keep their text) but is hidden while the Find fund name page is open
   return (
@@ -104,25 +119,35 @@ export default function App() {
       <div id="mainpage" style={{ display: finding ? 'none' : undefined }}>
       <div className="bar" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0 }}>SIP Calculator{' '}
+          {/* the local copy has no login; the hosted copy does (and shows Log out instead) */}
+          {!config.hosted && <><span id="noLogin" className="muted">(standalone, no login)</span>{' '}</>}
           <span id="verLabel" className="muted" style={{ fontSize: 11, fontWeight: 'normal' }} title="If this is not the newest number you were given, you are looking at an old copy">{config.version}</span>{' '}
           <span id="previewTag" className="tag preview">React preview</span>
         </h1>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <BrightnessControl level={level} onChange={setLevel} />
+          {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
+          {config.hosted && <button id="logoutBtn" onClick={logout}>Log out</button>}
           <a id="classicLink" href="/">← Classic page</a>
         </div>
       </div>
 
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>1. Add SIPs</h2>
-        <AddForm entries={entries} setEntries={setEntries} say={setStatus} openFinder={openFinder}>
-          <button onClick={() => setOpen('hol')} title="Days the market is closed, year by year">Market Holidays</button>
-          <button className="b-blue" onClick={() => setOpen('proj')} title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
-          <button className="b-blue" onClick={() => setOpen('guide')} title="Step-by-step help, and what every button does">Guide</button>
-        </AddForm>
-        <p className="muted">Or upload an Excel file (SIPs sheet, plus an optional Redemptions sheet; the template explains it):{' '}
-          <input type="file" id="xl" accept=".xlsx" onChange={upload} />{' '}
-          <a href="/api/template">Download template</a></p>
+      {/* top card: the form on the left; on the right the logo with the Guide button under it (same layout as the classic page) */}
+      <div className="card" style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 640px', minWidth: 0 }}>
+          <h2 style={{ marginTop: 0 }}>1. Add SIPs</h2>
+          <AddForm entries={entries} setEntries={setEntries} say={setStatus} openFinder={openFinder}>
+            <button onClick={() => setOpen('hol')} title="Days the market is closed, year by year">Market Holidays</button>
+            <button className="b-blue" onClick={() => setOpen('proj')} title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
+          </AddForm>
+          <p className="muted">Or upload an Excel file (SIPs sheet, plus an optional Redemptions sheet; the template explains it):{' '}
+            <input type="file" id="xl" accept=".xlsx" onChange={upload} />{' '}
+            <a href="/api/template">Download template</a></p>
+        </div>
+        <div style={{ flex: '0 1 250px', width: 250, maxWidth: '100%', marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <img className="brand" src="/static/logo.png" alt="Mind of SIP by gdg" style={{ width: '100%', height: 'auto', borderRadius: 14 }} />
+          <button id="guideBtn" className="b-blue" onClick={() => setOpen('guide')} title="Step-by-step help, and what every button does" style={{ width: '100%' }}>Guide</button>
+        </div>
       </div>
 
       <div className="card">
@@ -153,6 +178,9 @@ export default function App() {
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}
+
+      {/* the disclaimer line, word for word as on the classic page */}
+      <p id="disclaimer" className="neg" style={{ fontSize: 12, margin: '22px 4px 14px', lineHeight: 1.5 }}>'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
       </div>
       <FundFinder open={finding} onClose={closeFinder} />
     </>

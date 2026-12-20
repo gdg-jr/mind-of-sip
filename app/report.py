@@ -8,6 +8,11 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
 # Screen type codes -> the words used in the Excel / PDF.
+def type_label(r):
+    """Transaction type as shown to people: a Lumpsum line's one-time buy reads 'Lumpsum', not 'Buy'."""
+    return "Lumpsum" if r.get("lump") and r["type"] == "buy" else TYPE.get(r["type"], r["type"])
+
+
 TYPE = {"buy": "Buy", "switch_in": "Switch in", "redeem": "Redeem", "switch_out": "Switch out"}
 # Chart colours (same blue / orange / red as the web page).
 BLUE, ORANGE, RED = "#257de0", "#f47230", "#ec4647"
@@ -180,7 +185,7 @@ def results_xlsx(data):
 
     # Sheet: every buy / redeem / switch, oldest first.
     sheet("Transactions", ["Date", "NAV date used", "#", "Fund", "Type", "From / to fund", "Amount", "NAV", "Units"],
-          sorted([[r["date"], r["nav_date"], s["row"], s["matched_fund"], TYPE.get(r["type"], r["type"]),
+          sorted([[r["date"], r["nav_date"], s["row"], s["matched_fund"], type_label(r),
                    (f'{r["peer_fund"]} (#{r["peer_row"]})' if r.get("peer_fund") else None),
                    r["amount"], r["nav"], r["units"]] for s in _ok(data) for r in s["records"]],
                  key=lambda x: (x[0], x[2])),
@@ -350,7 +355,7 @@ def results_pdf(data, with_transactions=False):
                         [48, 14, 26, 14, 26, 26, 26, 28, 26, 14], gain_col=8)]
 
     # All transactions, oldest first (printed only when with_transactions is true).
-    tx = sorted([[r["date"], s["row"], s["matched_fund"], TYPE.get(r["type"], r["type"]),
+    tx = sorted([[r["date"], s["row"], s["matched_fund"], type_label(r),
                   (f'{r["peer_fund"]} (#{r["peer_row"]})' if r.get("peer_fund") else ""), r["amount"], r["nav"], r["units"]]
                  for s in _ok(data) for r in s["records"]], key=lambda x: (x[0], x[1]))
     if tx and with_transactions:

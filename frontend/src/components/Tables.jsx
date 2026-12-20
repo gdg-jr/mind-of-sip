@@ -73,7 +73,7 @@ export function TxTable({ recs }) {
   return <Tw><table><thead><tr><th>Date</th><th>#</th><th>Fund</th><th>Type</th><th>From / to fund</th><th>NAV date used</th><th>Amount</th><th>NAV</th><th>Units</th></tr></thead><tbody>
     {recs.map((r, i) => <tr key={i}>
       <td>{r.date}{r.scheduled && <> <span className="muted" title="Due on a weekend or holiday, so it happened on the next working day">(due {r.scheduled})</span></>}</td>
-      <td>{r.row}</td><td style={{ textAlign: 'left' }}>{r.fund}</td><td>{typeLabel[r.type] || r.type}</td>
+      <td>{r.row}</td><td style={{ textAlign: 'left' }}>{r.fund}</td><td>{r.lump && r.type === 'buy' ? 'Lumpsum' : (typeLabel[r.type] || r.type)}</td>
       <td style={{ textAlign: 'left' }}>{r.peer_fund ? r.peer_fund + ' (#' + r.peer_row + ')' : ''}</td>
       <td>{r.nav_date}</td><td>{inr(r.amount)}</td><td>{r.nav}</td><td>{r.units}</td></tr>)}
   </tbody></table></Tw>;

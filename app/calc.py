@@ -559,7 +559,8 @@ def calculate_entry(e, by_id, today):
         nd, nav = hit
         # Units are rounded to 4 decimals, like real statements.
         units = round(amt / nav, 4)
-        events.append({"type": "switch_in" if internal else "buy", "date": d.isoformat(),
+        # "lump" marks the one-time buy of a Lumpsum line, so screens and reports can call it "Lumpsum" instead of "Buy"
+        events.append({"type": "switch_in" if internal else "buy", "lump": bool(lumpsum), "date": d.isoformat(),
                        "scheduled": scheduled.isoformat() if scheduled != d else None,
                        "nav_date": nd.isoformat(), "amount": round(amt, 2), "nav": nav,
                        "units": units, "_u": units, "_d": d, "_ext": switch_in_external,

@@ -6,4 +6,16 @@ import App from './App.jsx';
 import { applyLevel, savedLevel } from './theme.js';
 
 applyLevel(savedLevel());
+
+// Just signed in (the login page sends you here with ?fresh): start with an empty list, exactly like the classic page.
+// This must run BEFORE <App/> reads the saved list, so it sits here and not inside the component.
+if (new URLSearchParams(location.search).has('fresh')) {
+  try { ['sip-entries', 'sip-order', 'sip-calc'].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+  history.replaceState(null, '', location.pathname);   // so a later refresh does not clear the list again
+}
+
+// A session that has run out answers 401 to any call: send the person back to the sign-in page (same as the classic page).
+const realFetch = window.fetch;
+window.fetch = async (...a) => { const r = await realFetch(...a); if (r.status === 401) location.href = '/login'; return r; };
+
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);
