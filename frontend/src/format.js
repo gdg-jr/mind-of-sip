@@ -6,3 +6,16 @@ export const inr = (n) => '₹' + Number(n).toLocaleString('en-IN', { maximumFra
 // '2026-01-26' -> "26 Jan 2026" (the day is read as a local date so the time zone cannot shift it)
 export const fmtDay = (iso) =>
   iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+
+// Signed rupees: +₹1,200 / −₹1,200 (a real minus sign). cls picks the green / red text class for a gain or loss.
+export const sgn = (n) => (n >= 0 ? '+' : '−') + inr(Math.abs(n));
+export const cls = (v) => (v >= 0 ? 'pos' : 'neg');
+// '2026-01-26T10:15:00Z' -> "26 Jan 2026, 03:45:00 pm IST" (the time the numbers were fetched, always shown in Indian time)
+export const ist = (iso) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }) + ' IST';
+// Starts a file download in the browser from data we already have (an Excel or PDF made by the server)
+export function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
