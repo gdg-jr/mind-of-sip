@@ -20,7 +20,7 @@ from . import auth, calc, report
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here AND in index.html (id="verLabel") when you release.
-VERSION = "V57"
+VERSION = "V58"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -146,6 +146,16 @@ def health():
 def index():
     # never let the browser keep an old copy of the page: after an update it must load the new one
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+
+
+# The React version of the page (work in progress, built slice by slice from the frontend/ folder; see README). It is served next to
+# the classic page, which stays at "/". The built files are in app/static/react (run `npm run build` in frontend/ to rebuild them).
+@app.get("/next")
+def react_page():
+    f = STATIC / "react" / "index.html"
+    if not f.exists():
+        raise HTTPException(status_code=404, detail="The React page has not been built yet.")
+    return FileResponse(f, headers={"Cache-Control": "no-store"})
 
 
 # ---- Fund search ----

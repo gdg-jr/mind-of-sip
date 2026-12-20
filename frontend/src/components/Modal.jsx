@@ -1,0 +1,25 @@
+import { useEffect } from 'react';
+
+// The shared frame of the pop-up windows: a dark layer over the page and a centred card with a title and a Close button.
+// Clicking the dark layer or pressing Escape closes it (as on the classic page). 'id' keeps the ids the shared CSS expects
+// (#holmodal, #guidemodal, #projmodal in styles.css).
+export default function Modal({ id, label, title, titleId, maxWidth, maxHeight, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div id={id} style={{ display: 'flex' }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="card" role="dialog" aria-label={label}
+        style={{ background: 'var(--surface)', boxShadow: '0 10px 30px rgba(0,0,0,.35)', maxWidth, width: 'calc(100% - 24px)', maxHeight, overflow: 'auto', margin: 0 }}>
+        <div className="bar" style={{ justifyContent: 'space-between', alignItems: 'baseline', marginTop: 0 }}>
+          <h2 style={{ margin: 0 }} id={titleId}>{title}</h2>
+          <button className="primary" onClick={onClose}>Close</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
