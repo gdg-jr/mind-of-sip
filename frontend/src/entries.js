@@ -1,0 +1,181 @@
+// The SIP list ("entries") and the rules about it, ported from the classic page (app/static/index.html). Plain functions, no React here,
+// so the same rules can be tested on their own. The list is saved in this browser under the SAME keys as the classic page
+// ('sip-entries'), so a list made on one page shows on the other.
+//
+// An entry: {id, kind: 'sip' | 'lumpsum', fund_name, start_year, start_month, day_of_month, amount, end_date,
+//            redemptions: [{date, amount, switch_to}], pauses: [{paused_from, resume_on, months}], switched_from}
+// kind 'lumpsum' WITH switched_from = a Switch-in; WITHOUT it = a plain Lumpsum (one investment on one date).
+
+export const KEY = 'sip-entries';
+
+// ---------- dates ----------
+const pad2 = (n) => String(n).padStart(2, '0');
+export const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10); // your local date
+// iso date + n months; the day is clamped to the end of a shorter month (31 Jan + 1 month = 28/29 Feb)
+export function addMonthsISO(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number), t = m - 1 + n, ny = y + Math.floor(t / 12), nm = t % 12;
+  const last = new Date(ny, nm + 1, 0).getDate();
+  return `${ny}-${pad2(nm + 1)}-${pad2(Math.min(d, last))}`;
+}
+
+// ---------- what kind / state an entry is in ----------
+export const isSwitchIn = (e) => e.kind === 'lumpsum' && !!e.switched_from;
+export const isLump = (e) => e.kind === 'lumpsum' && !e.switched_from;
+export const lumpDate = (e) => `${e.start_year}-${pad2(e.start_month)}-${pad2(e.day_of_month)}`; // the day the lumpsum was invested
+export const pausedNow = (e) => (e.pauses || []).some((p) => p.paused_from <= todayStr() && (!p.resume_on || todayStr() < p.resume_on));
+export const isStopped = (e) => !!e.end_date && e.end_date < todayStr();
+export const isActive = (e) => e.kind === 'sip' && !isStopped(e) && !pausedNow(e);
+// the pause that is open now (or still to come without a resume date): the one Resume works on
+export const openPause = (e) => [...(e.pauses || [])].reverse().find((p) => !p.resume_on || (p.paused_from <= todayStr() && todayStr() < p.resume_on));
+// the pause that is running today, if any (what the End date column shows as 'Paused')
+export const livePause = (e) => (e.pauses || []).find((x) => x.paused_from <= todayStr() && (!x.resume_on || todayStr() < x.resume_on));
+export const pausedTip = (e, p) =>
+  (p.resume_on ? `Paused from ${p.paused_from}. Instalments start again on ${p.resume_on} (automatic, no action needed).`
+               : `Paused from ${p.paused_from}. Manual resume required: use Actions, then Resume.`) + (e.end_date ? ' The SIP ends on ' + e.end_date + '.' : '');
+
+// Which entries each 'Remove all ...' button removes
+export const groupPick = {
+  all: () => true,
+  active: (e) => e.kind === 'sip' && !e.end_date,
+  dormant: (e) => e.kind === 'lumpsum' || !!e.end_date,
+};
+
+let seq = 0;
+export const newId = () => 'n' + Date.now().toString(36) + (++seq) + Math.random().toString(36).slice(2, 5);
+export const byId = (list, id) => list.find((e) => e.id === id);
+export const nameOf = (list, id) => { const e = byId(list, id); return e ? e.fund_name : '?'; };
+
+// active SIPs first, then by fund name, then by start date (sorts a copy)
+export function sorted(list) {
+  return [...list].sort((a, b) => (isActive(b) - isActive(a)) || a.fund_name.toLowerCase().localeCompare(b.fund_name.toLowerCase()) ||
+    (a.start_year * 100 + a.start_month) - (b.start_year * 100 + b.start_month));
+}
+
+// ---------- saving / loading in this browser ----------
+export function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (Array.isArray(s) && s.every((e) => e && typeof e.id === 'string' && typeof e.fund_name === 'string')) return s;
+  } catch (e) { /* unreadable: start with an empty list */ }
+  return [];
+}
+export function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* private mode: the list just is not kept */ } }
+
+// ---------- the changes. Each takes the current list and returns {list} (changed copy) or {error: 'text'} ----------
+// They work on a deep copy, so React always sees a new list and the old one is never touched.
+const copy = (list) => JSON.parse(JSON.stringify(list));
+
+// Add SIP: the classic page adds the row as typed (the server checks it when you Calculate)
+export function addSip(list, f) {
+  const l = copy(list);
+  l.push({ id: newId(), kind: 'sip', redemptions: [], pauses: [], switched_from: null,
+    fund_name: f.name, start_year: +f.year, start_month: +f.month, day_of_month: +f.day, amount: +f.amount, end_date: f.end || null });
+  return { list: l };
+}
+
+// Add Lumpsum: one investment on the date given; checks the form first so a bad date never reaches the calculation
+export function addLump(list, f) {
+  const name = f.name.trim(), y = +f.year, m = +f.month, d = +f.day, a = +f.amount;
+  if (!name) return { error: 'Enter the fund name.' };
+  if (!(y >= 1990 && y <= 2100)) return { error: 'Enter a start year between 1990 and 2100.' };
+  // JavaScript rolls an impossible day over into the next month (31 Feb becomes 3 Mar), so a different month means the day does not exist
+  const dt = new Date(y, m - 1, d);
+  if (!(d >= 1) || dt.getMonth() !== m - 1) return { error: 'That day does not exist in that month. Check the day of the month.' };
+  if (!(a > 0)) return { error: 'Enter an amount above zero.' };
+  if (`${y}-${pad2(m)}-${pad2(d)}` > todayStr()) return { error: 'That date is in the future. A lumpsum must already have been invested.' };
+  const l = copy(list);
+  l.push({ id: newId(), kind: 'lumpsum', redemptions: [], pauses: [], switched_from: null,
+    fund_name: name, start_year: y, start_month: m, day_of_month: d, amount: a, end_date: null });
+  return { list: l };
+}
+
+// Edit panel 'Save'. v = the panel's fields as text.
+export function applyEdit(list, id, v) {
+  const l = copy(list), e = byId(l, id), name = (v.name || '').trim();
+  if (!name) return { error: 'Enter the fund name.' };
+  if (isLump(e)) {
+    const a = +v.amount; if (!v.date) return { error: 'Pick the date of the investment.' };
+    if (!(a > 0)) return { error: 'Enter an amount above zero.' };
+    if (v.date > todayStr()) return { error: 'That date is in the future. A lumpsum must already have been invested.' };
+    const [y, m, dd] = v.date.split('-').map(Number);
+    Object.assign(e, { fund_name: name, start_year: y, start_month: m, day_of_month: dd, amount: a });
+  } else if (isSwitchIn(e)) {
+    if (!v.date) return { error: 'Pick the switch date.' };
+    const a = (v.amount || '').trim(); if (a !== '' && !(+a > 0)) return { error: 'Enter an amount above zero, or leave it blank for the entire holding.' };
+    const [y, m, dd] = v.date.split('-').map(Number), src = byId(l, e.switched_from), red = src && src.redemptions.find((r) => r.switch_to === e.id);
+    Object.assign(e, { fund_name: name, start_year: y, start_month: m, day_of_month: dd });
+    // the date and amount belong to the switch OUT of the source fund, so they change there as well
+    if (red) { red.date = v.date; red.amount = a === '' ? null : +a; src.redemptions.sort((p, q) => p.date.localeCompare(q.date)); }
+  } else {
+    const y = +v.year, m = +v.month, d = +v.day, a = +v.amount;
+    if (!(y >= 1990 && y <= 2100)) return { error: 'Enter a start year between 1990 and 2100.' };
+    if (!(d >= 1 && d <= 31)) return { error: 'The day of the month must be between 1 and 31.' };
+    if (!(a > 0)) return { error: 'Enter an amount above zero.' };
+    if (e.end_date && e.end_date < `${y}-${pad2(m)}-01`) return { error: `The new start is after this SIP's end date (${e.end_date}). Remove the stop first with the ✕ under the row.` };
+    Object.assign(e, { fund_name: name, start_year: y, start_month: m, day_of_month: d, amount: a });
+  }
+  return { list: l };
+}
+
+export function applyStop(list, id, date) {
+  if (!date) return { error: 'Pick the last day of the SIP.' };
+  const l = copy(list); byId(l, id).end_date = date; return { list: l };
+}
+export function undoStop(list, id) { const l = copy(list); byId(l, id).end_date = null; return { list: l }; }
+
+export function applyPause(list, id, date, months) {
+  if (!date) return { error: 'Pick the date the pause starts.' };
+  const l = copy(list), e = byId(l, id), mo = months ? +months : null;
+  e.pauses = e.pauses || [];
+  e.pauses.push({ paused_from: date, resume_on: mo ? addMonthsISO(date, mo) : null, months: mo });
+  e.pauses.sort((a, b) => a.paused_from.localeCompare(b.paused_from));
+  return { list: l };
+}
+export function applyResume(list, id, date) {
+  const l = copy(list), e = byId(l, id), p = openPause(e);
+  if (!date) return { error: 'Pick the date the SIP resumes.' };
+  if (date <= p.paused_from) return { error: `The resume date must be after the pause date (${p.paused_from}).` };
+  p.resume_on = date; p.months = null; // resumed by hand on this date
+  return { list: l };
+}
+export function removePause(list, id, k) { const l = copy(list); byId(l, id).pauses.splice(k, 1); return { list: l }; }
+
+// Redeem (mode 'redeem') or Switch (mode 'switch', which also adds the target fund as a Switch-in row right after the source)
+export function applyRedeem(list, id, mode, v) {
+  if (!v.date) return { error: 'Pick a date first.' };
+  const amt = v.how === 'amt' ? +v.amount : null;
+  if (v.how === 'amt' && !(amt > 0)) return { error: 'Enter an amount.' };
+  const l = copy(list), e = byId(l, id), red = { date: v.date, amount: amt, switch_to: null };
+  if (mode === 'switch') {
+    const [y, m, d] = v.date.split('-').map(Number), to = (v.to || '').trim();
+    if (!to) return { error: 'Enter the fund to switch to.' };
+    const t = { id: newId(), kind: 'lumpsum', fund_name: to, start_year: y, start_month: m, day_of_month: d,
+      amount: null, end_date: null, redemptions: [], switched_from: e.id };
+    l.splice(l.indexOf(e) + 1, 0, t);
+    red.switch_to = t.id;
+  }
+  e.redemptions.push(red);
+  e.redemptions.sort((a, b) => a.date.localeCompare(b.date));
+  return { list: l };
+}
+
+// Removing one entry also removes the rows it fed (switch-ins) and the switch line on the fund it came from
+function dropEntry(l, id) {
+  const e = byId(l, id); if (!e) return l;
+  let out = l.filter((x) => x.id !== id);
+  e.redemptions.forEach((r) => { if (r.switch_to) out = dropEntry(out, r.switch_to); });
+  if (e.switched_from) { const s = byId(out, e.switched_from); if (s) s.redemptions = s.redemptions.filter((r) => r.switch_to !== id); }
+  return out;
+}
+export function removeEntry(list, id) { return { list: dropEntry(copy(list), id) }; }
+export function removeRedemption(list, id, k) {
+  let l = copy(list); const e = byId(l, id), r = e.redemptions[k];
+  e.redemptions.splice(k, 1);
+  if (r.switch_to) l = dropEntry(l, r.switch_to); // the row it created goes too
+  return { list: l };
+}
+export function removeGroup(list, which) {
+  let l = copy(list);
+  list.filter(groupPick[which]).forEach((e) => { l = dropEntry(l, e.id); });
+  return { list: l };
+}
