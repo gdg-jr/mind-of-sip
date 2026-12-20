@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import BrightnessControl from './components/BrightnessControl.jsx';
 import ProjectionWindow from './components/ProjectionWindow.jsx';
 import HolidaysWindow from './components/HolidaysWindow.jsx';
@@ -8,6 +8,7 @@ import SipList from './components/SipList.jsx';
 import Alerts from './components/Alerts.jsx';
 import Results from './components/Results.jsx';
 import SipInfo from './components/SipInfo.jsx';
+import ChartsTab from './components/ChartsTab.jsx';
 import useCalculation from './useCalculation.js';
 import { download } from './format.js';
 import * as store from './entries.js';
@@ -15,7 +16,7 @@ import { applyLevel, savedLevel, saveLevel } from './theme.js';
 
 // The React version of the page, built slice by slice. So far: the header, the brightness control, the three windows (Projection,
 // Market Holidays, Guide), the Add SIP / Add Lumpsum form, the SIP list with its Actions menu, Calculate / Refresh NAVs / Auto refresh,
-// the Heads-up strip and the Results and SIP Info tabs. Charts, Find fund name and the Excel upload are still on the classic page at '/'.
+// the Heads-up strip and the Results, Charts and SIP Info tabs. Find fund name and the Excel upload are still on the classic page at '/'.
 export default function App() {
   const [level, setLevel] = useState(savedLevel);       // brightness 0..100, remembered in this browser
   const [open, setOpen] = useState(null);                // which window is open: 'proj' | 'hol' | 'guide' | null
@@ -52,7 +53,8 @@ export default function App() {
     download(await r.blob(), 'my_sips.xlsx'); setStatus('Exported ' + entries.length + ' rows.');
   };
 
-  useEffect(() => { applyLevel(level); saveLevel(level); }, [level]);
+  // useLayoutEffect, not useEffect: the colours must be in place BEFORE the charts below read them in their own effects
+  useLayoutEffect(() => { applyLevel(level); saveLevel(level); }, [level]);
 
   // version and mode from the server (the same call the classic page makes)
   useEffect(() => { fetch('/api/config').then((r) => r.json()).then(setConfig).catch(() => {}); }, []);
@@ -83,7 +85,7 @@ export default function App() {
           <button className="b-blue" onClick={() => setOpen('proj')} title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
           <button className="b-blue" onClick={() => setOpen('guide')} title="Step-by-step help, and what every button does">Guide</button>
         </AddForm>
-        <p className="muted">Still on the classic page: Find fund name, the Excel upload and the Charts. A list made here shows there too (same browser).</p>
+        <p className="muted">Still on the classic page: Find fund name and the Excel upload. A list made here shows there too (same browser).</p>
       </div>
 
       <div className="card">
@@ -107,7 +109,7 @@ export default function App() {
       <div id="results" style={{ display: calc.data && calc.tab === 'results' ? '' : 'none' }}>
         {calc.data && <Results data={calc.data} view={calc.view} setView={calc.setView} perfOpen={calc.perfOpen} setPerfOpen={calc.setPerfOpen} order={calc.order} setOrder={calc.setOrder} />}</div>
       <div id="charts" style={{ display: calc.data && calc.tab === 'charts' ? '' : 'none' }}>
-        <div className="card"><h2 style={{ margin: 0 }}>Charts</h2><p className="muted">The charts are still on the classic page (they come in the next slice).</p></div></div>
+        {calc.data && <ChartsTab data={calc.data} level={level} active={calc.tab === 'charts'} />}</div>
       <div id="sipinfo" style={{ display: calc.data && calc.tab === 'info' ? '' : 'none' }}>
         {calc.data && <SipInfo data={calc.data} view={calc.view} setView={calc.setView} order={calc.order} />}</div>
 
