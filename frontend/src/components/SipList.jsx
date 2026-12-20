@@ -10,7 +10,7 @@ import { isSwitchIn, isLump, lumpDate, nameOf, isStopped, livePause, pausedTip, 
 // 'change(list)' stores a changed list AND refreshes the results if there are any (the classic page's afterChange); 'clear(list)' stores the
 // list and clears the results (used by the Remove all buttons). 'controls' = the Calculate / Refresh / Auto refresh buttons shown before the
 // status line; 'next' = the "Next refresh around ..." note; 'hasResults' = results are on screen.
-export default function SipList({ entries, change, clear, status, say, panel, setPanel, controls, next, hasResults }) {
+export default function SipList({ entries, change, clear, status, say, panel, setPanel, controls, next, hasResults, openFinder }) {
   const [menu, setMenu] = useState(null);   // {id, left, top} or null
   const menuEl = useRef(null);
   const rows = sorted(entries);
@@ -105,7 +105,7 @@ export default function SipList({ entries, change, clear, status, say, panel, se
       <tr key={e.id + 'r' + k} className="sub"><td colSpan={7}>
         ↳ {r.switch_to ? <>Switch to <b>{nameOf(entries, r.switch_to)}</b></> : 'Redeem'} on {r.date} — {r.amount == null ? 'entire holding' : inr(r.amount)}{' '}
         <button className="xbtn" onClick={() => change(removeRedemption(entries, e.id, k).list)}>✕</button></td></tr>));
-    if (panel && panel.id === e.id) body.push(<RowPanel key={e.id + 'panel'} e={e} mode={panel.mode} entries={entries} done={done} close={() => setPanel(null)} />);
+    if (panel && panel.id === e.id) body.push(<RowPanel key={e.id + 'panel'} e={e} mode={panel.mode} entries={entries} done={done} close={() => setPanel(null)} openFinder={openFinder} />);
   });
 
   return (

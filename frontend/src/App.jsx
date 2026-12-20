@@ -9,6 +9,7 @@ import Alerts from './components/Alerts.jsx';
 import Results from './components/Results.jsx';
 import SipInfo from './components/SipInfo.jsx';
 import ChartsTab from './components/ChartsTab.jsx';
+import FundFinder from './components/FundFinder.jsx';
 import useCalculation from './useCalculation.js';
 import { download } from './format.js';
 import * as store from './entries.js';
@@ -16,7 +17,7 @@ import { applyLevel, savedLevel, saveLevel } from './theme.js';
 
 // The React version of the page, built slice by slice. So far: the header, the brightness control, the three windows (Projection,
 // Market Holidays, Guide), the Add SIP / Add Lumpsum form, the SIP list with its Actions menu, Calculate / Refresh NAVs / Auto refresh,
-// the Heads-up strip and the Results, Charts and SIP Info tabs. Find fund name and the Excel upload are still on the classic page at '/'.
+// the Heads-up strip and the Results, Charts and SIP Info tabs, Find fund name with the suggestions, and the Excel upload. The page furniture (logo, Log out, Close app, disclaimer) is still on the classic page at '/'.
 export default function App() {
   const [level, setLevel] = useState(savedLevel);       // brightness 0..100, remembered in this browser
   const [open, setOpen] = useState(null);                // which window is open: 'proj' | 'hol' | 'guide' | null
@@ -46,6 +47,38 @@ export default function App() {
   // on load: if results were on screen before the reload, bring them back
   useEffect(() => { if (hadResults && entries.length) calc.calculate(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- the Find fund name page: it takes over the whole page; the chosen fund is handed to whichever box asked for it ----
+  const [finding, setFinding] = useState(false);
+  const pickRef = useRef(null), focusRef = useRef(null), scrollRef = useRef(0);
+  // onPick(name) puts the fund into the asking box; focusId is that box's id (focused again when you come back)
+  const openFinder = (onPick, focusId) => { pickRef.current = onPick; focusRef.current = focusId; scrollRef.current = scrollY; setFinding(true); };
+  const closeFinder = (name) => {
+    setFinding(false);
+    if (typeof name === 'string' && pickRef.current) pickRef.current(name);   // one-time fill of the box that asked
+    setTimeout(() => {   // after the main page is visible again: back to where you were, and into the box
+      window.scrollTo(0, scrollRef.current || 0);
+      const box = typeof name === 'string' && document.getElementById(focusRef.current); if (box) box.focus({ preventScroll: true });
+    }, 0);
+  };
+
+  // Import: send the chosen Excel file to /api/upload and load the rows it returns (replacing the list)
+  const upload = async (ev) => {
+    const input = ev.target, file = input.files[0];
+    if (!file) return;
+    if (entries.length && !window.confirm('Importing replaces the ' + entries.length + ' SIP line(s) in your list with what is in the file. Continue?')) { input.value = ''; return; }
+    const fd = new FormData(); fd.append('file', file);
+    try {
+      const r = await fetch('/api/upload', { method: 'POST', body: fd });
+      if (!r.ok) throw new Error('server said ' + r.status);
+      const imported = await r.json();
+      clear(imported);   // new list, and the earlier results are cleared
+      setStatus('Imported ' + imported.length + ' SIP line(s). The earlier list and results were cleared; click Calculate.');
+    } catch (e) {
+      setStatus('Could not read that file (' + e.message + '). Your list was not changed.');
+    }
+    input.value = '';
+  };
+
   // Export list to Excel: the list as typed, in the template's layout
   const exportList = async () => {
     if (!entries.length) { setStatus('Nothing to export yet.'); return; }
@@ -65,8 +98,10 @@ export default function App() {
   const current = c && c.monthly_total ? { monthly: c.monthly_total, value: c.current_value } : null;
   const nextNote = calc.nextAt ? 'Next refresh around ' + calc.nextAt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST' : '';
 
+  // the main page stays mounted (so half-filled panels keep their text) but is hidden while the Find fund name page is open
   return (
     <>
+      <div id="mainpage" style={{ display: finding ? 'none' : undefined }}>
       <div className="bar" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0 }}>SIP Calculator{' '}
           <span id="verLabel" className="muted" style={{ fontSize: 11, fontWeight: 'normal' }} title="If this is not the newest number you were given, you are looking at an old copy">{config.version}</span>{' '}
@@ -80,18 +115,20 @@ export default function App() {
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>1. Add SIPs</h2>
-        <AddForm entries={entries} setEntries={setEntries} say={setStatus}>
+        <AddForm entries={entries} setEntries={setEntries} say={setStatus} openFinder={openFinder}>
           <button onClick={() => setOpen('hol')} title="Days the market is closed, year by year">Market Holidays</button>
           <button className="b-blue" onClick={() => setOpen('proj')} title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
           <button className="b-blue" onClick={() => setOpen('guide')} title="Step-by-step help, and what every button does">Guide</button>
         </AddForm>
-        <p className="muted">Still on the classic page: Find fund name and the Excel upload. A list made here shows there too (same browser).</p>
+        <p className="muted">Or upload an Excel file (SIPs sheet, plus an optional Redemptions sheet; the template explains it):{' '}
+          <input type="file" id="xl" accept=".xlsx" onChange={upload} />{' '}
+          <a href="/api/template">Download template</a></p>
       </div>
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>2. SIPs to calculate</h2>
         <SipList entries={entries} change={change} clear={clear} status={status} say={setStatus} panel={panel} setPanel={setPanel}
-          hasResults={!!calc.data} next={nextNote} controls={<>
+          hasResults={!!calc.data} next={nextNote} openFinder={openFinder} controls={<>
             <button className="primary" onClick={() => calc.calculate()}>Calculate</button>
             <button onClick={() => calc.calculate(true)} title="Fetch the latest NAVs again and update every number">Refresh NAVs</button>
             <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', margin: '0 6px' }}>Auto refresh
@@ -116,6 +153,8 @@ export default function App() {
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}
+      </div>
+      <FundFinder open={finding} onClose={closeFinder} />
     </>
   );
 }
