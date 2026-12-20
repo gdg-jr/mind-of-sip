@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V61. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V62. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -354,3 +354,11 @@ and your choices stay put when you refresh the NAVs or switch tabs.
 * Test `ui55.py` compares the text, the selects and the **pixels** of every chart on both pages (a few anti-aliasing shades of difference on the
   line chart are allowed, because the classic page updates that chart in place while React redraws it), then the downloads.
 * Still on the classic page only: Find fund name, the fund-name suggestions and the Excel upload.
+
+## V62: React preview, slice 5 (Find fund name, suggestions, Excel upload)
+
+The React page at `/next` now has the fund-name suggestions (`NameInput.jsx`, used by the Add form, the Edit panels and the Switch panel),
+the Find fund name page (`FundFinder.jsx`: search words, institution list, Direct-Growth tick, pager, Select) and the Excel upload with
+the template link. The main page stays mounted (only hidden) while the finder is open, so a half-filled panel keeps its text.
+The finder's debounced search reads the newest state through a ref, so a tick changed during the 300 ms wait is not undone.
+Test: `ui56.py` runs the same steps on the classic page and `/next` and compares text, keys, confirm messages and status lines.
