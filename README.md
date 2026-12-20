@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V58. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V59. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -309,3 +309,15 @@ The React version is a preview at `/next` (locally http://127.0.0.1:8080/next). 
 * Brightness uses the same browser key (`sip-level`), so the setting carries across both pages.
 * `projection.js` is the same maths as the classic page's `projCalc`/`projNeeded`. Test `ui52.py` checks both pages give identical output.
 * `node_modules/` and `frontend/.vite/` are git-ignored.
+
+## V59: React preview, slice 2 (Add form and SIP list)
+
+The preview at `/next` now has the **Add SIPs** form (Add SIP, Add Lumpsum) and the **SIPs to calculate** list: the Switch-in / Lumpsum tags,
+Paused / Stopped / Redemption lines, the Actions menu (Edit, Redeem, Switch, Stop, Pause, Resume, Remove) with all its panels, and the three
+Remove all buttons. It behaves exactly like the classic page, with the same messages and confirmations.
+
+* The list is saved in the browser under the same key (`sip-entries`) as the classic page, so a list made on one page shows on the other.
+* The rules (dates, pausing, the changes to the list) are plain functions in `frontend/src/entries.js`; the screens are in `frontend/src/components/`
+  (`AddForm.jsx`, `SipList.jsx`, `RowPanel.jsx`).
+* Not in the preview yet: Find fund name and the fund-name suggestions, the Excel upload and export, Calculate, Results, Charts and SIP Info.
+* Test `ui53.py` runs the same steps on both pages and compares the list, messages, menus, confirmations and saved data.
