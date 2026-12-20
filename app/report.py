@@ -1,4 +1,5 @@
 """Excel and PDF versions of the Results screen. Input is the JSON /api/calculate returned."""
+# Standard library, openpyxl (Excel files) and reportlab (PDF files; imported inside the PDF functions so Excel works even without it).
 import io
 from datetime import date
 from xml.sax.saxutils import escape as xml_escape
@@ -6,13 +7,16 @@ from xml.sax.saxutils import escape as xml_escape
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
+# Screen type codes -> the words used in the Excel / PDF.
 TYPE = {"buy": "Buy", "switch_in": "Switch in", "redeem": "Redeem", "switch_out": "Switch out"}
+# Chart colours (same blue / orange / red as the web page).
 BLUE, ORANGE, RED = "#257de0", "#f47230", "#ec4647"
 
 
 def focus(data, institution=None, fund=None):
     """Narrow the posted results to what the View on screen shows: one fund (by scheme code) or all the
     funds of one institution. Nothing given = everything, unchanged. Raises ValueError for an unknown choice."""
+    # Nothing chosen means the whole portfolio, returned untouched.
     if not institution and not fund:
         return data
     funds = data.get("funds", [])
@@ -30,6 +34,7 @@ def focus(data, institution=None, fund=None):
         chosen = [f for f in funds if f["institution"] == institution]
         head, label, insts = i, "Institution: " + institution, [i]
         timeline = (data.get("institution_timelines") or {}).get(institution, [])
+    # Keep only the SIP rows that belong to the chosen fund(s), then swap in the matching totals and timeline.
     rows = {r for f in chosen for r in f["rows"]}
     out = dict(data)
     out.update(
@@ -39,12 +44,14 @@ def focus(data, institution=None, fund=None):
     return out
 
 
+# SIP rows that calculated properly (rows with an error, e.g. fund not found, are skipped).
 def _ok(data):
     return [s for s in data.get("sips", []) if "error" not in s]
 
 
 def grp(v):
     """Indian digit grouping: 12,34,567 (thousands, lakhs, crores)."""
+    # Group digits the Indian way: the last 3 digits, then pairs (12,34,567).
     n = str(int(round(abs(v))))
     if len(n) > 3:
         head, tail = n[:-3], n[-3:]
@@ -60,6 +67,7 @@ def grp(v):
 
 def moves_text(s, sep="; ", esc=lambda t: t):
     """Redemptions and switches of one row, naming the fund on the other side."""
+    # One line per redemption / switch, naming the fund on the other side of a switch.
     label = {"redeem": "Redeemed", "switch_out": "Switched out", "switch_in": "Switched in"}
     out = []
     for r in s.get("records", []):
@@ -72,6 +80,7 @@ def moves_text(s, sep="; ", esc=lambda t: t):
     return sep.join(out)
 
 
+# Short status text used in the 'Type / status' column.
 def _sip_status(s):
     if s.get("kind") == "lumpsum":
         return "Switch-in (one-time)"
@@ -80,12 +89,15 @@ def _sip_status(s):
     return "Active SIP" if s.get("active_sip") else "Stopped"
 
 
+# Excel version of the Results screen (one sheet per table).
 # ------------------------------------------------------------------ Excel
+# Column headings whose numbers get Indian grouping (applied by format_money).
 MONEY = {"Invested", "Redeemed", "Current value", "Gain / loss", "Per month", "SIP amount", "Switched in",
          "Switched out", "Amount", "Allocated (invested - switched out)", "Invested (cumulative)",
          "Value (incl. cash redeemed)"}
 
 
+# Excel number format: thousands, lakhs (1,00,000) or crores (1,00,00,000), chosen by size.
 def indian_format(v):
     """Excel number format that groups as thousands, lakhs, crores (12,34,567)."""
     n = abs(v)
@@ -106,10 +118,12 @@ def format_money(ws, columns=None):
                 for c in cell:
                     if isinstance(c.value, (int, float)):
                         c.number_format = indian_format(c.value)
+# Build the Results workbook: Summary, Funds, SIP rows, Transactions, Institutions, Timeline.
 def results_xlsx(data):
     wb = Workbook()
     head_fill = PatternFill("solid", fgColor="DDE8F5")
 
+    # Helper: add one sheet with a bold shaded header row, column widths and a frozen header.
     def sheet(title, header, rows, widths, first=False):
         ws = wb.active if first else wb.create_sheet()
         ws.title = title
@@ -127,6 +141,7 @@ def results_xlsx(data):
 
     c = data.get("combined") or {}
     scoped = bool(data.get("view_label"))      # one institution or one fund, not the whole portfolio
+    # The Summary sheet is a list of Measure / Value pairs; its wording changes when only one fund or institution is shown.
     summary = [["Report date", date.today()]]
     if scoped:
         summary.append(["View", data["view_label"]])
@@ -144,12 +159,14 @@ def results_xlsx(data):
         if isinstance(cell.value, (int, float)) and "XIRR" not in str(label.value) and label.value != "Active SIPs":
             cell.number_format = indian_format(cell.value)
 
+    # Sheet: one row per distinct fund.
     sheet("Funds", ["Fund", "Institution", "SIP rows", "Active SIPs", "Per month", "Invested", "Redeemed",
                     "Units", "Current value", "Gain / loss", "XIRR %"],
           [[f["fund"], f["institution"], len(f["rows"]), f["active_sips"], f["monthly_total"], f["invested"],
             f["redeemed"], f["units"], f["current_value"], f["gain"], f["xirr_pct"]]
            for f in data.get("funds", [])], [48, 22, 9, 11, 12, 14, 14, 12, 14, 14, 9])
 
+    # Sheet: one row per entry in your list, with its redemptions and switches spelled out.
     sheet("SIP rows", ["#", "Fund", "Institution", "Type / status", "Active SIP", "SIP amount",
                        "End date", "Installments", "Invested", "Switched in", "Redeemed",
                        "Switched out", "Units", "Current value", "Gain / loss", "XIRR %",
@@ -160,6 +177,7 @@ def results_xlsx(data):
             s["current_value"], s["gain"], s["xirr_pct"], moves_text(s)] for s in _ok(data)],
           [5, 48, 22, 20, 11, 12, 12, 12, 14, 12, 14, 12, 12, 14, 14, 9, 70])
 
+    # Sheet: every buy / redeem / switch, oldest first.
     sheet("Transactions", ["Date", "NAV date used", "#", "Fund", "Type", "From / to fund", "Amount", "NAV", "Units"],
           sorted([[r["date"], r["nav_date"], s["row"], s["matched_fund"], TYPE.get(r["type"], r["type"]),
                    (f'{r["peer_fund"]} (#{r["peer_row"]})' if r.get("peer_fund") else None),
@@ -167,6 +185,7 @@ def results_xlsx(data):
                  key=lambda x: (x[0], x[2])),
           [12, 14, 5, 48, 12, 48, 14, 12, 12])
 
+    # Sheet: one row per institution (skipped when a single fund is shown).
     if data.get("institutions") or not scoped:
         sheet("Institutions", ["Institution", "SIP rows", "Allocated (invested - switched out)", "Share %",
                                "Redeemed", "Switched in", "Switched out", "Current value", "Gain / loss", "XIRR %"],
@@ -175,12 +194,14 @@ def results_xlsx(data):
                for i in data.get("institutions", [])],
               [28, 9, 24, 9, 14, 14, 14, 14, 14, 9])
 
+    # Sheet: month-by-month invested vs value (the data behind the line chart).
     sheet("Timeline", ["Month", "Invested (cumulative)", "Value (incl. cash redeemed)", "Gain / loss"],
           [[t["month"], t["invested"], t["value"], t["gain"]] for t in data.get("timeline", [])],
           [10, 22, 26, 14])
     return wb
 
 
+# PDF version of the Results screen (landscape A4).
 # ------------------------------------------------------------------ PDF
 def results_pdf(data, with_transactions=False):
     from reportlab.graphics.charts.barcharts import HorizontalBarChart
@@ -207,6 +228,7 @@ def results_pdf(data, with_transactions=False):
     small = st["BodyText"].clone("small", fontSize=8, leading=10)
     cell = st["BodyText"].clone("cell", fontSize=7.5, leading=9)
 
+    # Small formatters: inr = rupee amount, sgn = rupee amount with + / -, pc = percentage ('-' when there is no value).
     def inr(v):
         return "-" if v is None else ("-" if v < 0 else "") + "₹" + grp(v)
 
@@ -216,6 +238,7 @@ def results_pdf(data, with_transactions=False):
     def pc(v):
         return "-" if v is None else f"{v}%"
 
+    # Helper: a styled table. widths are in mm; gain_col colours that column red or blue by its sign; 'left' lists the left-aligned columns.
     def table(header, rows, widths, gain_col=None, left=(0,)):
         t = Table([header] + rows, colWidths=[w * mm for w in widths], repeatRows=1)
         style = [("FONTNAME", (0, 0), (-1, -1), "DejaVu"), ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dde8f5")),
@@ -232,6 +255,7 @@ def results_pdf(data, with_transactions=False):
 
     c = data.get("combined") or {}
     scoped = bool(data.get("view_label"))      # one institution or one fund, not the whole portfolio
+    # 'story' is the list of items reportlab places on the pages, top to bottom.
     story = [Paragraph("SIP results", st["Title"]),
              Paragraph(f"Generated {date.today():%d %b %Y}. " + ("Here a switch counts as money in or out of what is shown." if scoped else
                        "Switches between your own funds are not counted as new money, cash out, profit or loss."), small)]
@@ -246,6 +270,7 @@ def results_pdf(data, with_transactions=False):
               table(["Active SIPs", "Total going out every month"],
                     [[str(c.get("active_sips", 0)), inr(c.get("monthly_total", 0))]], [48, 96])]
 
+    # Charts are drawn with reportlab's own drawing tools (the page's Chart.js charts cannot be reused here).
     # ---- charts
     T, I = data.get("timeline", []), data.get("institutions", [])
     if T:
@@ -267,6 +292,7 @@ def results_pdf(data, with_transactions=False):
         d.add(String(20 * mm, 58 * mm, "Blue: current value    Orange: amount invested", fontSize=7, fontName="DejaVu"))
         story.append(d)
 
+    # Helper: horizontal bar chart whose height grows with the number of bars; color_fn picks each bar's colour.
     def bars(title, labels, values, color_fn):
         h = 14 * mm + 8 * mm * len(labels)
         d = Drawing(250 * mm, h)
@@ -292,6 +318,7 @@ def results_pdf(data, with_transactions=False):
         story += bars("Profit / loss by institution", [i["institution"] for i in gl],
                       [i["gain"] for i in gl], lambda v: BLUE if v >= 0 else RED)
 
+    # Tables: by fund, every SIP row, by institution, and (when asked) every transaction.
     # ---- tables
     funds = data.get("funds", [])
     if funds:
@@ -321,6 +348,7 @@ def results_pdf(data, with_transactions=False):
                           inr(i["switched_in"]), inr(i["switched_out"]), inr(i["current_value"]), sgn(i["gain"]), pc(i["xirr_pct"])] for i in I],
                         [48, 14, 26, 14, 26, 26, 26, 28, 26, 14], gain_col=8)]
 
+    # All transactions, oldest first (printed only when with_transactions is true).
     tx = sorted([[r["date"], s["row"], s["matched_fund"], TYPE.get(r["type"], r["type"]),
                   (f'{r["peer_fund"]} (#{r["peer_row"]})' if r.get("peer_fund") else ""), r["amount"], r["nav"], r["units"]]
                  for s in _ok(data) for r in s["records"]], key=lambda x: (x[0], x[1]))
@@ -331,12 +359,14 @@ def results_pdf(data, with_transactions=False):
                         [20, 7, 70, 20, 70, 26, 18, 22], left=(0, 1, 2, 3, 4))]
 
     buf = io.BytesIO()
+    # Build the PDF in memory and return its bytes.
     doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm,
                             topMargin=12 * mm, bottomMargin=12 * mm, title="SIP results")
     doc.build(story)
     return buf.getvalue()
 
 
+# SIP Info exports (first / last / next SIP date and instalment counts), Excel and PDF.
 # ---------------------------------------------------------------- SIP Info exports
 def _info_rows(data):
     """One tuple per SIP row, in the order the page shows them."""
@@ -352,10 +382,12 @@ def _info_rows(data):
     return out
 
 
+# ISO text 'YYYY-MM-DD' -> date (None stays None).
 def _day(iso):
     return date.fromisoformat(iso) if iso else None
 
 
+# Build the SIP Info workbook.
 def info_xlsx(data):
     wb = Workbook()
     ws = wb.active
@@ -368,6 +400,7 @@ def info_xlsx(data):
         c.alignment = Alignment(wrap_text=True, vertical="top")
     for r in _info_rows(data):
         note = ""
+        # A note appears when the due date was moved because it fell on a weekend or market holiday.
         if r["nxt"] and r["due"] and r["due"] != r["nxt"]:
             note = f"Due {_day(r['due']):%d %b %Y}" + (f" ({r['why']})" if r.get("why") else "") + ", so the next trading day."
         ws.append([r["row"], r["fund"], r["inst"], r["status"], r["amount"] if r["amount"] is not None else "-",
@@ -384,6 +417,7 @@ def info_xlsx(data):
         for k in (4, 8, 9):
             row[k].alignment = Alignment(horizontal="right")
     ws.freeze_panes = "A2"
+    # A few explanatory lines under the table.
     n = ws.max_row + 2
     notes = [f"Generated {date.today():%d %b %Y}."]
     if data.get("view_label"):
@@ -396,6 +430,7 @@ def info_xlsx(data):
     return wb
 
 
+# Build the SIP Info PDF.
 def info_pdf(data):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
@@ -409,6 +444,7 @@ def info_pdf(data):
     fdir = Path(__file__).parent / "fonts"
     for name, f in (("DejaVu", "DejaVuSans.ttf"), ("DejaVu-Bold", "DejaVuSans-Bold.ttf")):
         try:
+            # Register the bundled font only once per process.
             pdfmetrics.getFont(name)
         except KeyError:
             pdfmetrics.registerFont(TTFont(name, str(fdir / f)))
@@ -425,6 +461,7 @@ def info_pdf(data):
     if data.get("view_label"):
         story.append(Paragraph(xml_escape(data["view_label"]), st["Heading3"]))
     story.append(Spacer(1, 4 * mm))
+    # 'weekend' becomes true when any next date was moved, which adds the * footnote.
     rows, weekend = [], False
     for r in _info_rows(data):
         adj = bool(r["nxt"] and r["due"] and r["due"] != r["nxt"])

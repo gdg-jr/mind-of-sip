@@ -1,3 +1,7 @@
+"""FastAPI entry point: defines every URL the page calls (calculate, upload/export, holidays, fund search).
+The heavy work lives in calc.py (maths), report.py (Excel/PDF) and auth.py (password)."""
+
+# Standard library and third-party imports. FastAPI serves the page and the JSON endpoints; openpyxl reads and writes Excel files.
 import io
 import uuid
 from datetime import date
@@ -10,15 +14,21 @@ from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook, load_workbook
 from pydantic import BaseModel
 
+# Our own modules: auth = password gate, calc = all the SIP maths and NAV downloads, report = Excel/PDF builders.
 from . import auth, calc, report
 
+# The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
-VERSION = "V54"
+# Version shown in the page header and on the login page. Change it here AND in index.html (id="verLabel") when you release.
+VERSION = "V55"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
+# Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
 auth.install(app)          # password gate; only active when SIP_PASSWORD is set (hosted use)
+# Serves the files in app/static (logo, Chart.js and so on) at /static/...
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
+# ---- Excel layout used by Upload and Export. Column titles are also how the upload finds its columns. ----
 # Sheet "SIPs": one row per entry. "#" is the entry number the other sheet refers to.
 SIP_COLUMNS = ["#", "Fund Name", "Start Year", "Start Month", "Day Of Month", "Amount",
                "End Date", "Type", "Switched From #"]
@@ -27,6 +37,7 @@ RED_COLUMNS = ["SIP #", "Fund Name", "Action", "Date", "Amount (blank = entire h
                "Switch To #", "Switch To Fund"]
 PAUSE_COLUMNS = ["SIP #", "Fund Name", "Paused From", "Resume On (blank = until resumed)", "Months"]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+# Text of the "Read me" sheet added to every exported workbook (one list = one row).
 README_LINES = [
     ["How this file works"],
     [""],
@@ -50,10 +61,12 @@ README_LINES = [
 ]
 
 
+# Normalise a header cell: lower case, only letters, digits and '#', so 'Fund Name ' and 'fund_name' match.
 def _norm(v):
     return "".join(ch for ch in str(v or "").lower() if ch.isalnum() or ch == "#")
 
 
+# Find which column holds what, by looking at the header row, so files from older versions (columns in a different order) still load.
 def _cols(ws, wanted):
     """Map wanted {key: header prefixes} to column positions, by header text."""
     head = [_norm(c) for c in next(ws.iter_rows(min_row=1, max_row=1, values_only=True))]
@@ -66,18 +79,22 @@ def _cols(ws, wanted):
     return pos
 
 
+# ---- Shapes of the JSON the page sends. FastAPI validates every request against these classes. ----
+# One redemption or switch-out of a holding.
 class Redemption(BaseModel):
     date: str
     amount: Optional[float] = None      # None = entire holding on that day
     switch_to: Optional[str] = None     # id of the entry that receives the money
 
 
+# One pause of a SIP: no instalments from paused_from until resume_on.
 class Pause(BaseModel):
     paused_from: str                    # first date with no installment
     resume_on: Optional[str] = None     # blank = paused until the user resumes it
     months: Optional[int] = None        # how long it was set to last (for display only)
 
 
+# One line of 'SIPs to calculate': a monthly SIP, or a one-time buy (kind='lumpsum') created by a switch.
 class Entry(BaseModel):
     id: Optional[str] = None
     kind: str = "sip"                   # "sip" or "lumpsum" (a switch-in)
@@ -92,15 +109,19 @@ class Entry(BaseModel):
     switched_from: Optional[str] = None
 
 
+# Holds the running uvicorn server when started by run_server.py. It is what lets the Close button stop the app.
 SERVER = None   # set by run_server.py; None when started some other way (e.g. a web host)
 
 
+# ---- Small utility endpoints ----
+# Tells the page which version it is talking to and whether the Close button / login features apply.
 @app.get("/api/config")
 def config():
     # the Close button is shown only when the app was started by run_server.py on this computer
     return {"can_shutdown": SERVER is not None, "version": VERSION, "hosted": auth.ENABLED, "running_from": str(STATIC.parent.parent)}
 
 
+# Close button: stops the app (only on your own PC, never on the hosted site).
 @app.post("/api/shutdown")
 def shutdown(request: Request):
     """Stop the app cleanly. The custom header cannot be sent by another website
@@ -113,17 +134,21 @@ def shutdown(request: Request):
     return {"closing": True}
 
 
+# Used by the server's monitoring and the login page to check the app is alive.
 @app.get("/api/health")
 def health():
     return {"ok": True}
 
 
+# The page itself. Everything else is loaded by JavaScript from the /api/... URLs below.
 @app.get("/")
 def index():
     # never let the browser keep an old copy of the page: after an update it must load the new one
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
 
+# ---- Fund search ----
+# Autocomplete for the Fund name boxes.
 @app.get("/api/funds")
 def fund_suggestions(q: str = ""):
     """Fund-name suggestions for the name boxes, from the same source the NAVs come from."""
@@ -133,6 +158,7 @@ def fund_suggestions(q: str = ""):
         raise HTTPException(502, "Could not reach the fund list right now.")
 
 
+# Paged list behind the 'Find fund name' window.
 @app.get("/api/fundlist")
 def fund_list(q: str = "", institution: str = "", direct: bool = True, page: int = 1):
     """The 'Find fund name' page: every fund in the source, 20 per page, filtered by institution and words."""
@@ -142,20 +168,26 @@ def fund_list(q: str = "", institution: str = "", direct: bool = True, page: int
         raise HTTPException(502, "Could not load the fund list from MFApi.in right now.")
 
 
+# ---- The main calculation ----
+# Takes the whole list, downloads NAVs and returns every result the tabs show (see calc.run).
 @app.post("/api/calculate")
 def calculate(entries: list[Entry]):
     return calc.run([e.model_dump() for e in entries])
 
 
+# Turn an Excel date cell (or text) into 'YYYY-MM-DD', or None if blank.
 def _iso(d):
     d = calc.parse_end_date(d)
     return d.isoformat() if d else None
 
 
+# Turn an Excel number cell into a float, or None if blank.
 def _num(v):
     return float(v) if v not in (None, "") else None
 
 
+# ---- Excel upload / export ----
+# Read an Excel file into the list of entries the page works with.
 @app.post("/api/upload")
 async def upload(file: UploadFile = File(...)):
     """Parse an Excel file into entries. No validation. Columns are found by header
@@ -165,6 +197,7 @@ async def upload(file: UploadFile = File(...)):
     c = _cols(ws, {"no": ["#"], "name": ["fundname"], "year": ["startyear"],
                    "month": ["startmonth"], "day": ["dayofmonth"], "amount": ["amount"],
                    "end": ["enddate"], "type": ["type"], "src": ["switchedfrom"]})
+    # Each uploaded row gets an id like u3fa2c1-4 so redemptions and switches can point at their SIP; the random prefix stops clashes with ids already on the page.
     prefix = uuid.uuid4().hex[:6]
     rid = lambda n: f"u{prefix}-{n}"
     get = lambda row, k: row[c[k]] if k in c and c[k] < len(row) else None
@@ -185,6 +218,7 @@ async def upload(file: UploadFile = File(...)):
                 entry["switched_from"] = rid(int(get(row, "src")))
         entries[no] = entry
 
+    # Second sheet (optional): pauses, attached to the SIP whose # they name.
     if "Pauses" in wb.sheetnames:
         ps = wb["Pauses"]
         c2 = _cols(ps, {"src": ["sip#"], "start": ["pausedfrom"], "end": ["resumeon"], "months": ["months"]})
@@ -201,6 +235,7 @@ async def upload(file: UploadFile = File(...)):
                 end = calc.add_months(date.fromisoformat(start), months).isoformat()
             tgt["pauses"].append({"paused_from": start, "resume_on": end, "months": months})
 
+    # Third sheet (optional): redemptions and switches, attached to the SIP whose # they name.
     if "Redemptions" in wb.sheetnames:
         rs = wb["Redemptions"]
         r = _cols(rs, {"src": ["sip#", "row"], "action": ["action"], "date": ["date"],
@@ -235,6 +270,7 @@ async def upload(file: UploadFile = File(...)):
     return list(entries.values())
 
 
+# Send an openpyxl workbook to the browser as a download.
 def _xlsx_response(wb: Workbook, filename: str):
     buf = io.BytesIO()
     wb.save(buf)
@@ -245,6 +281,7 @@ def _xlsx_response(wb: Workbook, filename: str):
     )
 
 
+# Build the export workbook: sheets SIPs, Redemptions, Pauses and a Read me, with column widths and date / rupee formats.
 def _workbook(rows, redemptions, pauses=()):
     """rows: SIPs-sheet rows (without #); redemptions / pauses: rows of those sheets."""
     wb = Workbook()
@@ -287,6 +324,7 @@ def _workbook(rows, redemptions, pauses=()):
     return wb
 
 
+# Export the list to Excel, in exactly the layout /api/upload reads back.
 @app.post("/api/export")
 def export(entries: list[Entry]):
     """Export the list in the same layout the upload expects."""
@@ -310,6 +348,7 @@ def export(entries: list[Entry]):
     return _xlsx_response(_workbook(rows, reds, pauses), "my_sips.xlsx")
 
 
+# A sample workbook with every feature (SIP, redeem, switch, pause) that users can download, fill in and upload.
 @app.get("/api/template")
 def template():
     rows = [
@@ -328,6 +367,7 @@ def template():
     return _xlsx_response(_workbook(rows, reds, pauses), "sip_template.xlsx")
 
 
+# Narrow a results object to one institution or fund (the page's Show / Fund view) before exporting; unknown names become HTTP 400.
 def _focused(data, institution, fund):
     try:
         return report.focus(data, institution, fund)
@@ -335,12 +375,15 @@ def _focused(data, institution, fund):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+# ---- Result exports ----
+# Results tab as Excel.
 @app.post("/api/export-results")
 def export_results(data: dict, institution: str | None = None, fund: str | None = None):
     """?institution=NAME or ?fund=SCHEME_CODE exports only what that View shows; neither = everything."""
     return _xlsx_response(report.results_xlsx(_focused(data, institution, fund)), "sip_results.xlsx")
 
 
+# Market Holidays window: the list for one year from app/holidays.json, plus counts and whether it is official or tentative.
 @app.get("/api/holidays")
 def market_holidays(year: int | None = None):
     """Market holidays of one year (default: this year), read only, from app/holidays.json."""
@@ -359,6 +402,7 @@ def market_holidays(year: int | None = None):
             "holidays": days}
 
 
+# Charts tab as PDF: the browser draws the chart picture, this puts it on a single page.
 @app.post("/api/charts-pdf")
 def charts_pdf(data: dict):
     """The charts picture made in the browser (PNG as a data URL), placed on one PDF page sized to fit it."""
@@ -383,18 +427,21 @@ def charts_pdf(data: dict):
                              headers={"Content-Disposition": "attachment; filename=sip_charts.pdf"})
 
 
+# SIP Info tab as Excel.
 @app.post("/api/export-info")
 def export_info(data: dict, institution: str | None = None, fund: str | None = None):
     """The SIP Info tab as Excel; institution/fund narrow it like the View."""
     return _xlsx_response(report.info_xlsx(_focused(data, institution, fund)), "sip_info.xlsx")
 
 
+# SIP Info tab as PDF.
 @app.post("/api/export-info-pdf")
 def export_info_pdf(data: dict, institution: str | None = None, fund: str | None = None):
     buf = io.BytesIO(report.info_pdf(_focused(data, institution, fund)))
     return StreamingResponse(buf, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=sip_info.pdf"})
 
 
+# Results tab as PDF (summary, or with every transaction).
 @app.post("/api/export-results-pdf")
 def export_results_pdf(data: dict, transactions: bool = False, institution: str | None = None, fund: str | None = None):
     """Summary PDF by default; ?transactions=true adds the full transaction list; institution/fund narrow it like the View."""
