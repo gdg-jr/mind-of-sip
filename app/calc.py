@@ -7,6 +7,7 @@ Vocabulary used below
 - redeem      : units sold, money goes back to the user (cash out)
 - switch_out  : units sold, money goes into another fund
 """
+# Standard library + httpx (the HTTP client used to call the free MFApi.in service).
 import calendar
 import os
 import time
@@ -16,16 +17,19 @@ from typing import Optional
 
 import httpx
 
+# Base address of the NAV data source. /search?q= finds funds, /<schemeCode> returns a fund's full NAV history.
 MFAPI = "https://api.mfapi.in/mf"
 
 
 # ---------------------------------------------------------------- NAV helpers
+# Match a typed fund name to MFApi's best-matching scheme (the result is cached on a hosted copy).
 def find_scheme(client: httpx.Client, fund_name: str):
     return _cached(("scheme", fund_name.strip().lower()), lambda: _find_scheme(client, fund_name))
 
 
 def _find_scheme(client: httpx.Client, fund_name: str):
     """Free-text fund name -> best matching scheme from MFApi.in search."""
+    # MFApi's search returns candidates; keep the one whose name is closest to what was typed (difflib similarity).
     r = client.get(f"{MFAPI}/search", params={"q": fund_name})
     results = r.json()
     if not results:
@@ -38,18 +42,21 @@ def _find_scheme(client: httpx.Client, fund_name: str):
     )  # {"schemeCode": ..., "schemeName": ...}
 
 
+# Words that mark plans other than Direct/Regular Growth. Used to push IDCW / dividend / bonus plans to the bottom of suggestions.
 _OTHER_PLANS = ("idcw", "dividend", "bonus", "payout", "reinvest")
 
 
 def suggest_schemes(q: str, limit: int = 10):
     """Fund-name suggestions for what is being typed: every word must appear in the scheme name,
     Direct Growth plans first (unless the words typed ask for Regular, IDCW and so on)."""
+    # Tidy the typed text; suggestions start only after 3 characters.
     q = " ".join((q or "").split())
     if len(q) < 3:
         return []
     return _cached(("suggest", q.lower(), limit), lambda: _suggest(q, limit))
 
 
+# Look up and rank suggestions. The full text is searched first, then fewer words, because MFApi's search is picky.
 def _suggest(q: str, limit: int):
     words = q.lower().split()
     tries = list(dict.fromkeys([q] + ([" ".join(words[:2])] if len(words) > 2 else []) + ([words[0]] if len(words) > 1 else [])))
@@ -61,9 +68,11 @@ def _suggest(q: str, limit: int):
             hits = [s for s in r.json() if all(w in s["schemeName"].lower() for w in words)]
             if hits:
                 break
+    # Did the user type words like 'regular' or 'idcw'? Then those plans are not pushed down.
     asked = lambda *keys: any(k in w for k in keys for w in words)
     want_regular = asked("regular")
     want_other = asked(*_OTHER_PLANS)
+    # Sort key (smaller = earlier): Direct plans first, then non-IDCW, then Growth, then names starting with the first word, then shorter names.
     def rank(s):
         n = s["schemeName"].lower()
         return (
@@ -82,6 +91,8 @@ import math
 import threading
 from collections import Counter
 
+# Fund house (institution) lookup: scheme-name prefix -> institution. The longest matching prefix wins (see _PREFIX_ORDER).
+# Add a line here when a new fund house appears.
 # MFApi.in lists scheme names only, not the fund house, so the institution is worked out from how the name starts.
 _AMC_PREFIXES = {
     "Aditya Birla Sun Life Mutual Fund": ["aditya birla sun life", "birla sun life", "absl"],
@@ -105,10 +116,13 @@ _AMC_PREFIXES = {
     "WhiteOak Capital Mutual Fund": ["whiteoak"], "360 ONE Mutual Fund": ["360 one", "iifl"],
     "Zerodha Mutual Fund": ["zerodha"], "Choice Mutual Fund": ["choice"],
 }
+# Label for funds whose name matches none of the prefixes above.
 OTHER_INSTITUTION = "Other (not recognised from the name)"
+# Every prefix with its institution, longest first, so 'baroda bnp paribas' is tried before 'baroda'.
 _PREFIX_ORDER = sorted(((p, name) for name, ps in _AMC_PREFIXES.items() for p in ps), key=lambda x: -len(x[0]))
 
 
+# Work out the institution of a scheme from how its name starts.
 def institution_of(scheme_name: str) -> str:
     n = scheme_name.lower().strip()
     for p, name in _PREFIX_ORDER:
@@ -117,12 +131,14 @@ def institution_of(scheme_name: str) -> str:
     return OTHER_INSTITUTION
 
 
+# True for Direct + Growth plans (the 'Direct Growth only' tick in Find fund name).
 def _is_direct_growth(n: str) -> bool:
     return "direct" in n and "growth" in n and not any(k in n for k in _OTHER_PLANS) and "regular" not in n
 
 
 def _fetch_all_schemes(client):
     """All schemes from MFApi.in. It lists them in pages, so ask page by page until nothing new comes back."""
+    # 'seen' avoids duplicates, 'out' collects every fund, 'offset' is where the next page of MFApi's list starts.
     seen, out, offset = set(), [], 0
     first = True
     for _ in range(300):
@@ -146,11 +162,13 @@ def _fetch_all_schemes(client):
     return out
 
 
+# In-memory copy of the full fund list (kept about 6 hours), shared by all visitors; the lock stops two requests downloading it at once.
 _fundlist = {"at": 0.0, "items": None}
 _fundlist_lock = threading.Lock()
 FUNDLIST_SECONDS = 6 * 3600
 
 
+# Return the saved full list, downloading it again when it is older than FUNDLIST_SECONDS.
 def load_fund_list():
     with _fundlist_lock:
         if _fundlist["items"] is not None and time.time() - _fundlist["at"] < FUNDLIST_SECONDS:
@@ -167,8 +185,11 @@ def fund_page(q: str = "", institution: str = "", direct: bool = True, page: int
     """One page of the full list, with the institution choices (and how many funds each has) for the current search."""
     items = load_fund_list()
     words = (q or "").lower().split()
+    # Funds matching every typed word (and Direct Growth only, if ticked).
     base = [i for i in items if all(w in i["n"] for w in words) and (not direct or _is_direct_growth(i["n"]))]
+    # How many matching funds each institution has: this feeds the Institution drop-down.
     counts = Counter(i["inst"] for i in base)
+    # Apply the chosen institution, sort by name, and cut out the requested page.
     chosen = [i for i in base if not institution or i["inst"] == institution]
     chosen.sort(key=lambda i: i["n"])
     total = len(chosen)
@@ -183,10 +204,12 @@ def fund_page(q: str = "", institution: str = "", direct: bool = True, page: int
 
 # On a hosted copy, remember downloaded data for a while so many page loads do not each hit the free NAV service.
 # Off (0) on your own computer, so the Refresh NAVs button always fetches fresh data.
+# Cache lifetime for NAV downloads, set with the SIP_CACHE_MINUTES environment variable (see /etc/sip.env on the server).
 CACHE_SECONDS = int(os.environ.get("SIP_CACHE_MINUTES", "0")) * 60
 _cache: dict = {}
 
 
+# Return fetch() directly, or a saved copy if it is still fresh. Keeps the hosted site fast and gentle on the free API.
 def _cached(key, fetch):
     if CACHE_SECONDS <= 0:
         return fetch()
@@ -198,6 +221,7 @@ def _cached(key, fetch):
     return val
 
 
+# Download (or reuse) the whole NAV history of one scheme.
 def load_navs(client: httpx.Client, scheme_code):
     return _cached(("navs", scheme_code), lambda: _load_navs(client, scheme_code))
 
@@ -214,6 +238,7 @@ def _load_navs(client: httpx.Client, scheme_code):
     return navs, fund_house
 
 
+# Binary search in the sorted NAV list. Used for redemptions, switches and month-end values.
 def nav_on_or_before(navs, target: date):
     """NAV on target date, or previous business day's NAV if none published."""
     lo, hi = 0, len(navs)
@@ -226,6 +251,7 @@ def nav_on_or_before(navs, target: date):
     return navs[lo - 1] if lo > 0 else None
 
 
+# Binary search for the first NAV at or after a date. Used for SIP buys: a weekend or holiday instalment buys on the next working day.
 def nav_on_or_after(navs, target: date):
     """First NAV on or after target: the next working day when target is a weekend or holiday.
     None when that day has not come yet (no NAV published after target)."""
@@ -239,6 +265,7 @@ def nav_on_or_after(navs, target: date):
     return navs[lo] if lo < len(navs) else None
 
 
+# Date helpers.
 # ---------------------------------------------------------------- dates
 def parse_end_date(value) -> Optional[date]:
     """Dates from the form/Excel. Blank means 'no date' (e.g. SIP still running)."""
@@ -257,10 +284,12 @@ def parse_end_date(value) -> Optional[date]:
     return None
 
 
+# Last calendar day of a month.
 def month_end(y, m):
     return date(y, m, calendar.monthrange(y, m)[1])
 
 
+# Market holidays come from app/holidays.json. A year missing from the file means only weekends count as closed.
 # ---- market holidays (app/holidays.json)
 _HOL = {"mtime": None, "data": {}}
 
@@ -269,6 +298,7 @@ def holiday_data():
     """The holiday file, re-read when it changes. {year: {"official", "source", "holidays": [{"date", "name"}]}}"""
     import json
     from pathlib import Path
+    # The file is re-read automatically whenever it changes, so adding a year needs no restart.
     f = Path(__file__).parent / "holidays.json"
     try:
         m = f.stat().st_mtime
@@ -282,6 +312,7 @@ def holiday_data():
 
 def holiday_name(d):
     """The name of the market holiday on this date, or None."""
+    # Holidays of that year (None if the year is not in the file).
     y = holiday_data().get(str(d.year))
     if not y:
         return None
@@ -294,6 +325,7 @@ def holiday_name(d):
 
 def next_trading_day(d):
     """d itself if markets are open, otherwise the next day they are, plus why it moved (None, or a text)."""
+    # 'why' remembers the first reason the date moved (a weekend or the holiday's name) for the SIP Info note.
     why = None
     while True:
         if d.weekday() >= 5:
@@ -309,10 +341,12 @@ def month_dates(start_year, start_month, day_of_month, today=None, end_date=None
     """Monthly investment dates from the start month up to today, or up to the
     end date if the SIP was stopped (end_date=None means still running)."""
     today = today or date.today()
+    # Last date to generate: today, or the end date if the SIP was stopped earlier.
     last = min(today, end_date) if end_date else today
     y, m = int(start_year), int(start_month)
     out = []
     while (y, m) <= (last.year, last.month):
+        # A SIP on the 31st falls on the last day of shorter months.
         day = min(int(day_of_month), calendar.monthrange(y, m)[1])
         d = date(y, m, day)
         if d <= last:
@@ -323,6 +357,7 @@ def month_dates(start_year, start_month, day_of_month, today=None, end_date=None
     return out
 
 
+# XIRR: the yearly return worked out from exact dates and amounts.
 # ---------------------------------------------------------------- XIRR
 def xirr(cashflows):
     """cashflows: (date, amount, ...) tuples. Money in negative, money out positive."""
@@ -331,9 +366,11 @@ def xirr(cashflows):
         return None
     t0 = cashflows[0][0]
 
+    # Net present value of all cash flows at a yearly rate. XIRR is the rate where this is zero.
     def npv(rate):
         return sum(a / (1 + rate) ** ((d - t0).days / 365.0) for d, a in cashflows)
 
+    # Search between -99% and +1000% a year. If both ends have the same sign there is no answer (None).
     lo, hi = -0.99, 10.0
     try:
         f_lo, f_hi = npv(lo), npv(hi)
@@ -341,6 +378,7 @@ def xirr(cashflows):
         return None
     if f_lo * f_hi > 0:
         return None
+    # Bisection: halve the range 200 times, far more precision than needed.
     for _ in range(200):
         mid = (lo + hi) / 2
         f_mid = npv(mid)
@@ -351,6 +389,7 @@ def xirr(cashflows):
     return (lo + hi) / 2
 
 
+# One list entry: its transactions, totals and status.
 # ---------------------------------------------------------------- one entry
 def build_timeline(events, navs, today):
     """Month by month: money put in (new money only) and total worth = value of
@@ -358,14 +397,18 @@ def build_timeline(events, navs, today):
     without changing either line, so the gap is always the profit or loss."""
     if not events:
         return []
+    # Walk month by month from the first transaction to this month.
     first = min(ev["_d"] for ev in events)
     out, (y, m) = [], (first.year, first.month)
     while (y, m) <= (today.year, today.month):
+        # Each month is valued on its last day (or today for the current month).
         eval_date = min(month_end(y, m), today)
         done = [ev for ev in events if ev["_d"] <= eval_date]
         units = sum(ev["_u"] for ev in done)
         cash = sum(ev["amount"] for ev in done if ev["type"] == "redeem")
         new_money = sum(ev["amount"] for ev in done if ev["type"] == "buy")
+        # Two points of view are kept. For an institution, a switch between its own funds is not new money (the '_ext' flag marks switches that cross institutions).
+        # For one fund, every switch is real money moving in or out.
         # institution view: a switch is money in / out of that fund house
         money_in = new_money + sum(ev["amount"] for ev in done
                                    if ev["type"] == "switch_in" and ev.get("_ext"))
@@ -389,6 +432,7 @@ def build_timeline(events, navs, today):
 
 def add_months(d, n):
     """d plus n months; the day is clamped to the end of a shorter month."""
+    # Month arithmetic through a running month count, so the year rolls over correctly.
     total = d.month - 1 + n
     y, m = d.year + total // 12, total % 12 + 1
     return date(y, m, min(d.day, month_end(y, m).day))
@@ -405,10 +449,12 @@ def parse_pauses(e):
     return out
 
 
+# True if date d falls inside any pause (from its start date up to, not including, its resume date).
 def paused_on(pauses, d):
     return any(a <= d and (b is None or d < b) for a, b in pauses)
 
 
+# The windows shown in Performance: 1 day, 1 week, 1 month, 6 months, 1 year.
 PERIODS = ("d1", "w1", "m1", "m6", "y1")
 
 
@@ -416,6 +462,7 @@ def performance(events, navs):
     """How the holding moved over the last day / week / month / 6 months / year (counted back from the latest NAV).
     gain = value now - value at the start - money put in during the period + money taken out,
     so buying or selling does not look like a gain or loss."""
+    # The newest NAV; every period is counted back from it.
     latest_date, latest_nav = navs[-1]
     starts = {"d1": navs[-2][0] if len(navs) > 1 else None,
               "w1": latest_date - timedelta(days=7),
@@ -439,6 +486,7 @@ def performance(events, navs):
     return out
 
 
+# Add up the performance of several rows (used for institution, fund and portfolio totals).
 def sum_performance(items):
     """Add up the performance of several rows (their gains and bases simply add)."""
     out = {}
@@ -474,6 +522,7 @@ def calculate_entry(e, by_id, today):
     pauses = parse_pauses(e)
     events = []
 
+    # Step 1: list every purchase. A lump sum (switch-in) is one buy; a SIP is one buy per month, skipping paused months.
     # ---- purchases
     if lumpsum:
         d = date(int(e["start_year"]), int(e["start_month"]), int(e["day_of_month"]))
@@ -489,11 +538,13 @@ def calculate_entry(e, by_id, today):
             )
             if not paused_on(pauses, d)          # no installment while the SIP is paused
         ]
+    # Institution of an entry: the fund house from MFApi, or the first word of the scheme name if that is missing.
     inst_of = lambda x: x["_house"] or x["_scheme"]["schemeName"].split()[0]
     own_inst = inst_of(e)
     src = by_id.get(e.get("switched_from"))
     # a switch within the same institution is not money entering or leaving it
     switch_in_external = bool(src) and "_error" not in src and inst_of(src) != own_inst
+    # Step 2: turn each purchase into units at the right NAV. 'internal' = money that arrived by a switch.
     for d, amt, internal in buys:
         scheduled = d
         if internal:                       # a switch-in follows the redemption's date and NAV rule
@@ -505,6 +556,7 @@ def calculate_entry(e, by_id, today):
         if hit is None:
             continue                       # that working day has not come yet
         nd, nav = hit
+        # Units are rounded to 4 decimals, like real statements.
         units = round(amt / nav, 4)
         events.append({"type": "switch_in" if internal else "buy", "date": d.isoformat(),
                        "scheduled": scheduled.isoformat() if scheduled != d else None,
@@ -512,6 +564,7 @@ def calculate_entry(e, by_id, today):
                        "units": units, "_u": units, "_d": d, "_ext": switch_in_external,
                        "_peer": src["id"] if (internal and src) else None})
 
+    # Step 3: apply redemptions and switches in date order. A switch hands its proceeds to the target entry (target['_proceeds']).
     # ---- redemptions / switches, oldest first
     for r in sorted(e.get("redemptions") or [], key=lambda r: str(r.get("date"))):
         d = parse_end_date(r.get("date"))
@@ -521,10 +574,12 @@ def calculate_entry(e, by_id, today):
         if hit is None:
             continue
         nd, nav = hit
+        # Units held on that day; if none are held there is nothing to sell.
         held = sum(ev["_u"] for ev in events if ev["_d"] <= d)
         if held <= 1e-6:
             continue  # nothing to sell on that day
         want = r.get("amount")
+        # No amount given = sell everything; otherwise sell the rupee amount, but never more than is held.
         units = held if want is None else min(float(want) / nav, held)
         units = round(units, 4)
         proceeds = units * nav
@@ -538,24 +593,29 @@ def calculate_entry(e, by_id, today):
                        "_ext": is_switch and inst_of(target) != own_inst,
                        "_peer": target["id"] if is_switch else None})
 
+    # Chronological order; on the same day buys come before sells.
     events.sort(key=lambda ev: (ev["_d"], 0 if ev["_u"] > 0 else 1))
 
     def total(*types):
         return sum(ev["amount"] for ev in events if ev["type"] in types)
 
+    # Step 4: totals. new_money = SIP money put in; switched_in / switched_out = money moved between funds; cash_out = redemptions.
     new_money, switched_in = total("buy"), total("switch_in")
     cash_out, switched_out = total("redeem"), total("switch_out")
     units_left = round(sum(ev["_u"] for ev in events), 4)
     latest_date, latest_nav = navs[-1]
     current_value = units_left * latest_nav
+    # Profit = worth now + cash already taken out + switched out - everything put in.
     gain = current_value + cash_out + switched_out - new_money - switched_in
 
+    # Cash flows for XIRR: money in is negative; money out and today's value are positive.
     # (date, amount, internal): internal flows are switches between your own funds
     flows = [(ev["_d"], -ev["amount"] if ev["_u"] > 0 else ev["amount"],
               ev["type"] in ("switch_in", "switch_out")) for ev in events]
     flows.append((latest_date, current_value, False))
     x = xirr(flows)
 
+    # Step 5: the status label shown in the lists.
     had_redemption = any(ev["_u"] < 0 for ev in events)
     if units_left <= 1e-4 and had_redemption:
         status = "Fully redeemed"
@@ -571,6 +631,7 @@ def calculate_entry(e, by_id, today):
     pause_from = max((a for a, _ in now_paused), default=None)
     pause_to = next((b for a, b in now_paused if a == pause_from), None)
 
+    # Step 6: SIP Info fields (first / last / next SIP date and the instalment counts).
     institution = e["_house"] or scheme["schemeName"].split()[0]
     # a running SIP: not a one-time buy, and no end date in the past
     stopped = bool(end_date and end_date < today)
@@ -593,6 +654,7 @@ def calculate_entry(e, by_id, today):
         planned = sum(1 for d in month_dates(e["start_year"], e["start_month"], e["day_of_month"], end_date, end_date)
                       if not paused_on(pauses, d))
     return {
+        # The result row sent to the page. Keys starting with '_' are private working data, removed before the answer leaves (see run()).
         "id": e["id"],
         "kind": e.get("kind", "sip"),
         "first_sip_date": first_sip,
@@ -632,7 +694,9 @@ def calculate_entry(e, by_id, today):
     }
 
 
+# Totals: whole portfolio, per institution, per fund.
 # ---------------------------------------------------------------- aggregates
+# Fraction -> percentage with 2 decimals (None stays None).
 def pct(x):
     return None if x is None else round(x * 100, 2)
 
@@ -643,6 +707,7 @@ def combine(results):
     new_money = sum(r["invested"] - r["switched_in"] for r in results)
     cash_out = sum(r["redeemed"] - r["switched_out"] for r in results)
     value = sum(r["current_value"] for r in results)
+    # Portfolio XIRR ignores switches between your own funds (the flag f[2]).
     flows = [f for r in results for f in r["_flows"] if not f[2]]
     return {
         "invested": round(new_money, 2),
@@ -654,6 +719,7 @@ def combine(results):
     }
 
 
+# Month-by-month invested vs value for the whole portfolio (the line chart).
 def combined_timeline(results):
     months = {}
     for r in results:
@@ -703,6 +769,7 @@ def fund_timelines(results):
     }
 
 
+# One summary row per institution (Results tab, institution view).
 def by_institution(results):
     groups = {}
     for r in results:
@@ -790,6 +857,7 @@ def by_fund(results):
     return sorted(out, key=lambda g: (g["active_sips"] == 0, g["fund"].lower()))   # active first
 
 
+# Entry point, called by /api/calculate.
 # ---------------------------------------------------------------- entry point
 def run(entries, client=None, today=None):
     """Calculate all entries. Returns combined totals, per-entry results and chart data."""
@@ -797,8 +865,10 @@ def run(entries, client=None, today=None):
     client = client or httpx.Client(timeout=30)
     for i, e in enumerate(entries):
         e["id"] = e.get("id") or f"e{i}"
+    # Look-up by id: switches refer to other entries by id.
     by_id = {e["id"]: e for e in entries}
 
+    # Step A: match every fund name to a scheme and download its NAVs once, even if several rows use the same fund.
     scheme_cache, nav_cache = {}, {}
     for e in entries:  # match fund + load NAVs (cached: the same fund is often repeated)
         key = e["fund_name"].strip().lower()
@@ -815,6 +885,7 @@ def run(entries, client=None, today=None):
 
     done = {}
 
+    # Step B: calculate each entry. A switch-in depends on the entry it came from, so the source is calculated first (build() calls itself; 'done' stops loops).
     def build(e):
         if e["id"] in done:
             return
@@ -834,12 +905,14 @@ def run(entries, client=None, today=None):
         else:
             done[e["id"]]["row"] = n          # position in your list (the # column)
             results.append(done[e["id"]])
+    # Step C: put names on the other side of each switch (which fund the money came from or went to).
     # name the other side of every switch: which fund the money came from / went to
     for r in results:
         for rec in r.get("records", []):
             peer = done.get(rec.pop("peer_id", None))
             rec["peer_row"] = peer["row"] if peer else None
             rec["peer_fund"] = peer["matched_fund"] if peer else None
+    # Step D: build the aggregates. Rows with errors (fund not found) are shown but left out of the totals.
     ok = [r for r in results if "error" not in r]
     out = {
         "combined": combine(ok) if ok else None,
@@ -860,6 +933,7 @@ def run(entries, client=None, today=None):
         out["combined"]["active_sips"] = len(live)
         out["combined"]["monthly_total"] = round(sum(r["sip_amount"] for r in live), 2)
     for r in ok:
+        # Remove the private working data so it is not sent to the browser.
         r.pop("_flows", None)
         r.pop("_timeline", None)
         r.pop("_perf", None)

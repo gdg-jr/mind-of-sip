@@ -1,8 +1,10 @@
 @echo off
+rem Windows launcher: finds (or installs) Python, prepares a private environment once, then starts the app and opens the browser.
 setlocal
 cd /d "%~dp0"
 title SIP Calculator
 
+rem Find a Python 3.9+; if none is found, offer to install one (winget first, then the python.org installer).
 call :findpy
 if defined PY goto :havepy
 
@@ -28,12 +30,14 @@ call :findpy
 if not defined PY goto :nopython
 
 :havepy
+rem First run only: create a private Python environment in the .venv folder, so nothing is installed system-wide.
 if not exist ".venv\Scripts\python.exe" (
   echo First run: creating a private Python environment...
   %PY% -m venv .venv
   if errorlevel 1 goto :err
 )
 
+rem First run only: install requirements.txt. The .installed marker stops this repeating, so after requirements.txt changes delete the .venv folder.
 if not exist ".venv\.installed" (
   echo First run: installing the required packages. This takes a minute...
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt
@@ -45,6 +49,7 @@ echo.
 echo Starting SIP Calculator...
 echo Keep this window open while you use the app. Use the Close app button in the page to stop it.
 echo.
+rem Open the page in the browser after a 3 second delay, while the server starts.
 start "" cmd /c "timeout /t 3 /nobreak >nul & start http://SIP_Standalone_gdgJr.localhost:8080"
 ".venv\Scripts\python.exe" run_server.py
 if errorlevel 1 (
@@ -70,6 +75,7 @@ exit /b 0
 
 :nopython
 echo.
+rem Shown when Python is missing and could not be installed.
 echo Python 3 is needed and could not be installed automatically.
 echo Install it from https://www.python.org/downloads/ and tick "Add python.exe to PATH"
 echo during setup, then double-click run.bat again.
@@ -78,6 +84,7 @@ exit /b 1
 
 :err
 echo.
+rem Shown when creating the environment or installing packages failed.
 echo Something went wrong during setup. Please copy the messages above and send them to Claude.
 pause
 exit /b 1

@@ -1,7 +1,14 @@
+# Web framework: defines the URLs the page calls.
 fastapi
+# Web server that runs FastAPI.
 uvicorn
+# Reads the uploaded Excel file and writes the Excel downloads.
 openpyxl
+# Lets FastAPI accept the Excel file upload and the login form.
 python-multipart
+# HTTP client used to fetch NAVs from MFApi.in.
 httpx
+# Builds the PDF downloads.
 reportlab
+# Image support that reportlab needs.
 pillow

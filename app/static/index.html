@@ -6,12 +6,15 @@
 <title>SIP Calculator</title>
 <script>
   // Brightness: 0 = Bright (default) ... 100 = Dark, any shade of grey in between. Remembered on this computer.
+  // Brightness control. The page has two colour sets (LIGHT and DARK); the slider mixes them, so any shade of grey in between is possible.
+  // Colours are applied as CSS variables (--surface, --text, ...) on the page root. This runs in the head so there is no flash of the wrong colour.
   const LIGHT = {surface:'#ffffff', text:'#191919', 'text-2':'#666666', border:'#dddddd', grid:'#e6e6e6', btn:'#f5f5f5',
     'series-1':'#257de0','series-2':'#f47230','series-3':'#00b894','series-4':'#f2a600','series-5':'#ee7fac','series-6':'#008a17','series-7':'#6a4ce2','series-8':'#ec4647',
     loss:'#ec4647', gain:'#257de0', 'neg-text':'#c0272a', 'pos-text':'#1757ac'};
   const DARK = {surface:'#191919', text:'#efefef', 'text-2':'#9c9c9c', border:'#3a3a3a', grid:'#333333', btn:'#2a2a2a',
     'series-1':'#338ced','series-2':'#e76624','series-3':'#00a888','series-4':'#d28e05','series-5':'#e24d8b','series-6':'#0aac23','series-7':'#9887ef','series-8':'#eb6263',
     loss:'#eb6263', gain:'#338ced', 'neg-text':'#f08587', 'pos-text':'#6aabf1'};
+  // Small colour helpers: hex -> [r,g,b], blend two colours, relative luminance and contrast ratio (used to keep text readable).
   const _rgb = c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
   const _mix = (a, b, t) => '#' + _rgb(a).map((x, k) => Math.round(x + (_rgb(b)[k] - x) * t).toString(16).padStart(2, '0')).join('');
   const _lum = c => { const [r, g, b] = _rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -36,12 +39,15 @@
     for (const k in v) root.style.setProperty('--' + k, v[k]);
     root.dataset.theme = set === DARK ? 'dark' : 'light';
   }
+  // Read the saved brightness (0 = Bright ... 100 = Dark) from this browser and apply it right away.
   let LEVEL = 0; try { const s = localStorage.getItem('sip-level'); if (s !== null && s !== '') LEVEL = Math.min(100, Math.max(0, +s || 0)); else if (localStorage.getItem('sip-theme') === 'dark') LEVEL = 100; } catch (e) {}
   applyLevel(LEVEL);
 </script>
 <script src="/static/vendor/chart.umd.min.js"></script>
 <style>
+  /* Pop-up windows (Holidays, Guide, Projection): a dark layer over the page with the window centred. */
   #holmodal, #guidemodal, #projmodal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); align-items: center; justify-content: center; }
+  /* Colour variables. The brightness slider (script in the head) overwrites these at run time; these are the Bright defaults, followed by the Dark set. */
   :root {
     color-scheme: light;
     --surface: #ffffff; --text: #191919; --text-2: #666666; --border: #dddddd; --grid: #e6e6e6;
@@ -54,6 +60,7 @@
       --btn: #2a2a2a; --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263; --loss: #eb6263; --gain: #338ced;
     --neg-text: #f08587; --pos-text: #6aabf1;
   }
+  /* Page basics: fonts, headings, cards, form fields and buttons. */
   body { font-family: system-ui, sans-serif; margin: 24px 0; padding: 0 28px; color: var(--text); background: var(--surface); }
   h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; } h3 { font-size: 15px; margin: 22px 0 6px; }
   .card { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
@@ -63,17 +70,20 @@
   input.name { width: 300px; }
   button { padding: 8px 14px; border: 1px solid var(--border); background: var(--btn); color: var(--text); border-radius: 6px; cursor: pointer; }
   button.primary { background: #185FA5; color: #fff; border-color: #185FA5; }
+  /* Tables (results and the SIP list). */
   table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
   th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: right; }
   table.big { font-size: 16px; } table.big th { font-size: 13px; } table.big td { padding: 10px 8px; } table.big .muted { font-size: 12px; }
   th:first-child, td:first-child { text-align: left; }
   #sipinfo td:nth-child(2), #sipinfo th:nth-child(2), #sipinfo td:nth-child(3), #sipinfo th:nth-child(3), #sipinfo td:nth-child(4), #sipinfo th:nth-child(4) { text-align: left; }
   #entries td:nth-child(2), #entries th:nth-child(2), table.rows.res td:nth-child(2), table.rows.res th:nth-child(2) { text-align: left; }
+  /* Results / Charts / SIP Info tab buttons. */
   .tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
   .tabs button { padding: 8px 22px; font-size: 15px; font-weight: 600; }
   button:disabled { opacity: .38; filter: grayscale(1); cursor: not-allowed; }
   .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
   .yes { color: var(--pos-text); font-weight: 600; }
+  /* Fund picker (a styled list over the real drop-down) and the green blinking 'live' marker for running SIPs. */
   select[data-act] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; padding: 0; pointer-events: none; }   /* the real select stays for values; the picker below is what you see */
   .fp { position: relative; display: block; margin-top: 2px; min-width: 220px; }
   .fp-btn { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 6px 8px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
@@ -83,11 +93,13 @@
   .fp-item:hover, .fp-item.cur { background: var(--grid); }            /* hover changes only the background: the green text and its blink carry on */
   .fp-item.sel { font-weight: 600; }
   .fp-item.live, .fp-btn .live { color: #18b04a; font-weight: 700; }
+  /* Guide window text. */
   ol.guide, ul.guide { margin: 4px 0 8px; padding-left: 22px; line-height: 1.5; } ol.guide li, ul.guide li { margin: 5px 0; }
   #guidemodal details { border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; margin: 6px 0; } #guidemodal summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
   .live { color: #18b04a; font-weight: 700; animation: liveblink 1.3s ease-in-out infinite; }
   @keyframes liveblink { 0%, 100% { opacity: 1; text-shadow: 0 0 7px rgba(24,176,74,.75); } 50% { opacity: .22; text-shadow: none; } }
   @media (prefers-reduced-motion: reduce) { .live { animation: none; } }
+  /* Layout helpers: form rows, positive / negative colours, muted text, the big numbers on top. */
   .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
   .pos { color: var(--pos-text); } .neg { color: var(--neg-text); }
   .muted { color: var(--text-2); font-size: 12px; }
@@ -99,12 +111,14 @@
   tr.sub td { background: color-mix(in srgb, var(--btn) 70%, transparent); font-size: 12px; color: var(--text-2); padding: 4px 8px 4px 28px; text-align: left; }
   tr.panel td { background: var(--btn); text-align: left; padding: 10px 12px; }
   tr.panel .row { gap: 12px; }
+  /* Coloured buttons: blue = main actions, yellow = stop / pause, red = remove, orange = switch, green = resume. */
   button.b-blue { background: #185FA5; border-color: #185FA5; color: #fff; }
   button.b-yellow { background: #f2c200; border-color: #f2c200; color: #191919; }
   button.b-red { background: #d63638; border-color: #d63638; color: #fff; }
   button.b-orange { background: #f47230; border-color: #f47230; color: #191919; }
   button.b-green { background: #1f9d3a; border-color: #1f9d3a; color: #fff; }
   button.b-blue:hover, button.b-yellow:hover, button.b-red:hover, button.b-orange:hover, button.b-green:hover { filter: brightness(1.1); }
+  /* Actions column, the Actions menu and the fund-name suggestion list. */
   td.act { white-space: nowrap; width: 1%; } td.act button { padding: 4px 10px; font-size: 12px; }
   #actmenu { position: absolute; z-index: 60; display: none; flex-direction: column; gap: 4px; padding: 6px; min-width: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
   #actmenu button { text-align: left; margin: 0; padding: 7px 14px; font-size: 13px; }
@@ -112,6 +126,7 @@
   #sug div { padding: 8px 12px; font-size: 14px; cursor: pointer; border-bottom: 1px solid var(--grid); }
   #sug div:last-child { border-bottom: 0; } #sug div.on, #sug div:hover { background: var(--btn); }
   #sug .none { color: var(--text-2); cursor: default; font-size: 13px; }
+  /* While 'Find fund name' is open, everything else on the page is hidden. */
   body.finding > *:not(#finder):not(script):not(style) { display: none !important; }
   body.finding > #finder { display: block !important; }
   .fd-item { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid var(--border); }
@@ -119,6 +134,7 @@
   .tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   button.mv { padding: 0 6px; font-size: 11px; line-height: 18px; margin: 2px 2px 0 0; }
   .ctl { white-space: nowrap; }
+  /* Phones: the SIP list turns into one card per SIP, tables scroll sideways and tap targets get bigger. */
   @media (max-width: 700px) {   /* phones: stacked list, scrolling tables, bigger tap targets */
     body { padding: 0 10px; margin: 10px 0; }
     h1 { font-size: 19px; } h2 { font-size: 16px; }
@@ -154,6 +170,7 @@
     #actmenu button { min-height: 40px; }
     #entries tr.sub td, #entries tr.panel td { padding: 8px 10px; }
   }
+  /* Segmented buttons (brightness, view choices) and small tags / colour swatches. */
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
   .seg input[type=range] { width: 120px; margin: 0 8px; padding: 0; cursor: pointer; accent-color: var(--series-1); }
   .seg { align-items: center; }
@@ -165,12 +182,14 @@
 </style>
 </head>
 <body>
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V54</span></h1>
+<!-- Header: title and version, brightness control, Close app (local copy only) and Log out (hosted copy only). -->
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V55</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
   <button id="logoutBtn" onclick="logout()" style="display:none">Log out</button></div></div>
 
+<!-- Top card: the 'Add SIP' form (fund name, start, day, amount, end date), Find fund name, Market Holidays, Projection, the Excel upload, and the logo with the Guide button. -->
 <div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
  <div style="flex:1 1 640px;min-width:0">
   <h2 style="margin-top:0">1. Add SIPs</h2>
@@ -191,6 +210,7 @@
     <a href="/api/template">Download template</a></p>
  </div>
  <div style="flex:0 1 250px;width:250px;max-width:100%;margin-left:auto;display:flex;flex-direction:column;gap:8px">
+  <!-- Logo and Guide button. -->
   <img class="brand" src="/static/logo.png" alt="Mind of SIP by gdg" style="width:100%;height:auto;border-radius:14px">
   <button id="guideBtn" class="b-blue" onclick="openGuide()" title="Step-by-step help, and what every button does" style="width:100%">Guide</button>
  </div>
@@ -198,8 +218,10 @@
 
 <div class="card">
   <h2 style="margin-top:0">2. SIPs to calculate</h2>
+  <!-- Your SIP list. The rows are drawn by render() in the script below. -->
   <table id="entries" class="rows"><thead><tr><th>#</th><th>Fund name</th><th>Start</th><th>Day</th><th>Amount</th><th>End date</th><th>Actions</th></tr></thead><tbody></tbody></table>
   <p class="bar">
+    <!-- Calculate: fetches NAVs and works everything out (see calculate() in the script). -->
     <button class="primary" onclick="calculate()">Calculate</button>
     <button onclick="calculate(true)" title="Fetch the latest NAVs again and update every number">Refresh NAVs</button>
     <label style="display:inline-flex;gap:6px;align-items:center;margin:0 6px">Auto refresh
@@ -208,6 +230,7 @@
     <button onclick="exportExcel()">Export list to Excel</button>
     <span style="flex:1 1 140px;min-width:0"><span id="status"></span> <span id="next" class="muted"></span></span>
     <span id="removeGroup" style="margin-left:auto;display:flex;gap:8px;flex:none">
+      <!-- Remove all / Remove all active / Remove all dormant (they stay greyed out when there is nothing of that kind). -->
       <button id="rm_all" class="b-red" onclick="removeGroup('all')" title="Remove every line">Remove all</button>
       <button id="rm_active" class="b-red" onclick="removeGroup('active')" title="Remove every ongoing SIP (no end date)">Remove all active</button>
       <button id="rm_dormant" class="b-red" onclick="removeGroup('dormant')" title="Remove every SIP that has an end date and every one-time switch-in">Remove all dormant</button>
@@ -215,8 +238,10 @@
   </p>
 </div>
 
+<!-- Floating pieces filled by the script: fund-name suggestions and the row Actions menu. -->
 <div id="sug" role="listbox"></div>
 <div id="actmenu" role="menu"></div>
+<!-- GUIDE window: plain help text, one collapsible section per topic. Edit the text here when a feature changes. -->
 <div id="guidemodal" style="display:none" onclick="if(event.target===this)closeGuide()">
   <div class="card" role="dialog" aria-label="Guide" style="background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:820px;width:calc(100% - 24px);max-height:90vh;overflow:auto;margin:0">
     <div class="bar" style="justify-content:space-between;align-items:baseline;margin-top:0"><h2 style="margin:0">Guide: how to use Mind of SIP</h2><button class="primary" onclick="closeGuide()">Close</button></div>
@@ -298,6 +323,7 @@
     </ul></details>
   </div>
 </div>
+<!-- PROJECTION window (projCalc / projGo in the script). -->
 <div id="projmodal" style="display:none" onclick="if(event.target===this)closeProj()">
   <div class="card" role="dialog" aria-label="Projection" style="background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:760px;width:calc(100% - 24px);max-height:90vh;overflow:auto;margin:0">
     <div class="bar" style="justify-content:space-between;align-items:baseline;margin-top:0"><h2 style="margin:0">Projection: what could a SIP grow to?</h2><button class="primary" onclick="closeProj()">Close</button></div>
@@ -316,6 +342,7 @@
     <div id="pj_out"></div>
   </div>
 </div>
+<!-- MARKET HOLIDAYS window (filled by loadHolidays). -->
 <div id="holmodal" style="display:none" onclick="if(event.target===this)closeHolidays()">
   <div class="card" role="dialog" aria-label="Market holidays" style="background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:640px;width:calc(100% - 24px);max-height:86vh;overflow:auto;margin:0">
     <div class="bar" style="justify-content:space-between;align-items:baseline;margin-top:0">
@@ -324,6 +351,7 @@
     <div id="hol_body"><p class="muted">Loading…</p></div>
   </div>
 </div>
+<!-- FIND FUND NAME page: search box, institution drop-down, 'Direct Growth only' tick, result list and pager (fdGo in the script). -->
 <div id="finder" style="display:none">
   <div class="bar" style="justify-content:space-between;margin-top:0">
     <h1 style="margin:0">Find fund name</h1>
@@ -342,6 +370,7 @@
   </div>
 </div>
 <script>
+// Projection window: what a SIP could grow to, or what SIP reaches a goal. Pure arithmetic in the browser, no data is fetched.
 /* ---------- Projection ---------- */
 function projCalc(p) {   // monthly SIP at the start of each month, return compounded monthly from the yearly rate, SIP raised once a year
   const r = Math.pow(1 + p.ret / 100, 1 / 12) - 1, rows = [{year: 0, invested: p.start, value: p.start}];
@@ -357,6 +386,7 @@ function projNeeded(p) {   // value is linear in the SIP, so one run with a SIP 
   return {base, sip: p.goal > base ? Math.ceil((p.goal - base) / one) : 0};
 }
 let projM = 1, projChart = null;
+// Switch between the two modes: 1 = 'what will my SIP grow to', 2 = 'what SIP do I need for a goal'.
 function projMode(m) {
   projM = m; $('pj_m1').setAttribute('aria-pressed', m === 1); $('pj_m2').setAttribute('aria-pressed', m === 2);
   $('pj_l_sip').style.display = m === 1 ? '' : 'none'; $('pj_l_goal').style.display = m === 2 ? '' : 'none'; projGo();
@@ -365,12 +395,14 @@ function openProj() {
   $('projmodal').style.display = 'flex'; document.addEventListener('keydown', projEsc);
   const c = last && last.combined; $('pj_use').style.display = c && c.monthly_total ? '' : 'none'; projGo();
 }
+// 'Use my current SIPs': fill in the monthly total of running SIPs and what they are worth now.
 function projUse() {
   const c = last && last.combined; if (!c) return;
   $('pj_sip').value = Math.round(c.monthly_total || 0); $('pj_start').value = Math.round(c.current_value || 0); projGo();
 }
 function projEsc(e) { if (e.key === 'Escape') closeProj(); }
 function closeProj() { $('projmodal').style.display = 'none'; document.removeEventListener('keydown', projEsc); if (projChart) { projChart.destroy(); projChart = null; } }
+// Read the form, check it, run the numbers and draw the summary tiles, the year-by-year table and the chart.
 function projGo() {
   const n = id => { const v = $(id).value.trim(); return v === '' ? 0 : +v; };
   const p = {sip: n('pj_sip'), goal: n('pj_goal'), years: n('pj_years'), ret: n('pj_ret'), step: n('pj_step'), start: n('pj_start'), infl: n('pj_infl')};
@@ -403,11 +435,15 @@ function projGo() {
       scales: {x: {title: {display: true, text: 'Years', color: col('--text-2')}, ticks: {color: col('--text-2')}, grid: {color: col('--grid')}},
                y: {ticks: {color: col('--text-2'), callback: v => v >= 1e7 ? (v / 1e7) + ' Cr' : v >= 1e5 ? (v / 1e5) + ' L' : v}, grid: {color: col('--grid')}}}}});
 }
+// Heads-up strip under the header: SIPs due soon, pauses ending, SIPs ending, and funds whose NAV stopped updating. Built from the last calculation.
 /* ---------- Heads-up strip (alerts) ---------- */
+// Remembers which set of alerts was dismissed, so the strip stays hidden until the alerts change.
 let alertGone = '';
+// Date helpers: add days to an ISO date, days between two dates, and words like 'today' / 'in 3 days'.
 const addDaysISO = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const daysTo = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
 const whenTxt = (t, d) => { const n = daysTo(t, d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n < 0 ? (-n) + ' days ago' : 'in ' + n + ' days'; };
+// List the alerts for today's date t, most urgent kind first (kind 0 SIP due, 1 pause ends, 2 SIP ends, 3 stale NAV).
 function alertList(data, t) {
   const out = [], nm = s => s.matched_fund || s.fund_input;
   for (const s of data.sips || []) {
@@ -423,6 +459,7 @@ function alertList(data, t) {
   }
   return out.sort((a, b) => a.k - b.k || a.d.localeCompare(b.d));
 }
+// Draw the strip (at most 6 lines) or hide it when there is nothing new to show.
 function renderAlerts(data) {
   const box = $('alerts'), list = data ? alertList(data, todayStr()) : [];
   const sig = list.map(a => a.h).join('|');
@@ -433,12 +470,15 @@ function renderAlerts(data) {
     `<ul style="margin:4px 0 0;padding-left:20px">${shown.map(a => '<li>' + a.h + '</li>').join('')}</ul>` + (list.length > shown.length ? `<p class="muted" style="margin:4px 0 0">and ${list.length - shown.length} more. The SIP Info tab shows every date.</p>` : '') + '</div>';
   box.dataset.sig = sig;
 }
+// The Hide button: dismiss the current alerts.
 function hideAlerts() { alertGone = $('alerts').dataset.sig || ''; renderAlerts(last); }
+// Market holidays window. The list comes from /api/holidays (app/holidays.json); the Year drop-down reloads it.
 /* ---------- Market holidays (read only) ---------- */
 async function openHolidays() {
   $('holmodal').style.display = 'flex'; document.addEventListener('keydown', holEsc);
   loadHolidays(null);
 }
+// Fetch one year's holidays and draw them, with a note when the year is only tentative.
 async function loadHolidays(year) {
   $('hol_body').innerHTML = '<p class="muted">Loading…</p>';
   try {
@@ -455,10 +495,12 @@ async function loadHolidays(year) {
   } catch (e) { console.error(e); $('hol_body').innerHTML = '<p class="neg">Could not load the holiday list.</p>'; }
 }
 function holEsc(e) { if (e.key === 'Escape') closeHolidays(); }
+// Guide window (the help text is plain markup further down): open, close and close-on-Escape.
 function openGuide() { $('guidemodal').style.display = 'flex'; document.addEventListener('keydown', guideEsc); }
 function guideEsc(e) { if (e.key === 'Escape') closeGuide(); }
 function closeGuide() { $('guidemodal').style.display = 'none'; document.removeEventListener('keydown', guideEsc); }
 function closeHolidays() { $('holmodal').style.display = 'none'; document.removeEventListener('keydown', holEsc); }
+// 'Find fund name' page: browse the whole fund list by words and institution, 20 per page, and pick one to fill a fund-name box.
 /* ---------- Find fund name page ---------- */
 const fd = {page: 1, timer: null, seq: 0, scroll: 0, target: 'f_name', insts: []};
 function openFinder(target) {   // target = the id of the box that gets the chosen fund (default: the Fund name box of Add SIPs)
@@ -478,7 +520,9 @@ function fdInstFill(keep) {   // the institution list, shortened by what is type
   sel.value = shown.some(i => i.name === want) ? want : '';
   $('fd_instn').textContent = qq ? `${shown.length} of ${all.length} institutions match` : '';
 }
+// Typing in the search box: wait 300 ms after the last key, so not every key press calls the server.
 function fdTyped() { clearTimeout(fd.timer); fd.timer = setTimeout(() => fdGo(1), 300); }
+// Ask /api/fundlist for one page and draw the list, the pager and the institution drop-down.
 async function fdGo(page) {
   fd.page = page; const my = ++fd.seq;
   const inst = $('fd_inst').value, q = $('fd_q').value.trim();
@@ -501,6 +545,7 @@ async function fdGo(page) {
   } catch (e) { if (my === fd.seq) $('fd_count').textContent = 'The fund list could not be loaded: ' + e.message; }
 }
 </script>
+<!-- Heads-up strip, then the tab buttons and the three tab areas. Results, Charts and SIP Info are filled after Calculate. -->
 <div id="alerts" style="display:none"></div>
 <div id="tabs" class="tabs" style="display:none" role="tablist">
   <button id="tab_results" role="tab" onclick="showTab('results')">Results</button><button id="tab_charts" role="tab" onclick="showTab('charts')">Charts</button><button id="tab_info" role="tab" onclick="showTab('info')">SIP Info</button></div>
@@ -509,7 +554,9 @@ async function fdGo(page) {
 <div id="sipinfo" style="display:none"></div>
 
 <script>
+// Main script. State: 'entries' = your SIP list (kept in this browser), 'last' = the newest calculation result from the server, 'charts' = live Chart.js charts.
 let entries = [], last = null, charts = [];
+// Shorthand helpers: $ finds an element by id; inr / sgn / short format rupees; cls picks the positive / negative colour class; esc makes text safe to put into HTML.
 const $ = id => document.getElementById(id);
 const status_ = $('status');
 const inr = n => '₹' + Number(n).toLocaleString('en-IN', {maximumFractionDigits: 0});
@@ -521,11 +568,13 @@ const cls = v => v >= 0 ? 'pos' : 'neg';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
+// Every list entry gets a unique id (newId); byId / nameOf look entries up. 'openPanel' = which row's Redeem / Switch panel is open.
 let seq = 0, openPanel = null;   // openPanel = {id, mode: 'redeem' | 'switch'}
 const newId = () => 'n' + Date.now().toString(36) + (++seq) + Math.random().toString(36).slice(2, 5);
 const byId = id => entries.find(e => e.id === id);
 const nameOf = id => { const e = byId(id); return e ? e.fund_name : '?'; };
 
+// Date rules used all over the page: today (in your local time), and whether an entry is paused, stopped or active.
 const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);   // your local date
 const pausedNow = e => (e.pauses || []).some(p => p.paused_from <= todayStr() && (!p.resume_on || todayStr() < p.resume_on));
 const isStopped = e => !!e.end_date && e.end_date < todayStr();
@@ -540,12 +589,15 @@ function sortEntries() {   // active SIPs first, then by fund name (then start d
   entries.sort((a, b) => (isActive(b) - isActive(a)) || a.fund_name.toLowerCase().localeCompare(b.fund_name.toLowerCase()) ||
     (a.start_year * 100 + a.start_month) - (b.start_year * 100 + b.start_month));
 }
+// Save the list and the row order in this browser (localStorage), so a refresh keeps them.
 function saveList() { try { localStorage.setItem('sip-entries', JSON.stringify(entries)); } catch (e) {} }   // so a browser refresh keeps the list
 function saveOrder() { try { localStorage.setItem('sip-order', JSON.stringify(order)); } catch (e) {} }
+// Which entries each 'Remove all ...' button removes.
 const groupPick = {all: e => true, active: e => e.kind === 'sip' && !e.end_date, dormant: e => e.kind === 'lumpsum' || !!e.end_date};
 function updateRemoveButtons() {   // greyed out when the list has nothing of that kind
   for (const k of ['all', 'active', 'dormant']) { const b = $('rm_' + k); if (b) b.disabled = !entries.some(groupPick[k]); }
 }
+// Draw the SIP list (the table at the top) from 'entries', including the Stopped / Paused / Redemption sub-rows and open panels.
 function render() {
   sortEntries(); saveList(); updateRemoveButtons(); sugHide();
   const rows = [];
@@ -569,6 +621,7 @@ function render() {
   $('entries').querySelector('tbody').innerHTML = rows.join('');
 }
 const MONTH_OPTS = '<option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option>';
+// The Edit panel of a row (applyEdit saves it back into 'entries').
 function editPanel(e) {
   const sw = e.kind === 'lumpsum', src = sw ? byId(e.switched_from) : null, red = src ? src.redemptions.find(r => r.switch_to === e.id) : null;
   const pad = n => String(n).padStart(2, '0');
@@ -609,6 +662,7 @@ function applyEdit() {
   openPanel = null; afterChange();
   say(last ? 'Saved. Updating the results…' : '');
 }
+// The Redeem / Switch panel of a row.
 function panelHtml(e) {
   const m = openPanel.mode, t0 = todayStr();
   if (m === 'edit') return editPanel(e);
@@ -644,6 +698,7 @@ function afterChange() {   // a change to the list updates what is on screen, so
   if (!entries.length) { clearResults(); return; }
   calculate(true);
 }
+// Stop / Pause / Resume actions: they change the entry's end date or pause list, then redraw.
 function applyStop() {
   const e = byId(openPanel.id), d = $('p_date').value;
   if (!d) { status_.textContent = 'Pick the last day of the SIP.'; return; }
@@ -666,6 +721,7 @@ function applyResume() {
   status_.textContent = ''; openPanel = null; afterChange();
 }
 function removePause(id, k) { byId(id).pauses.splice(k, 1); afterChange(); }
+// Open or close the Redeem / Switch panel (applyPanel adds the redemption or switch to the entry).
 function togglePanel(id, mode) {
   openPanel = openPanel && openPanel.id === id && openPanel.mode === mode ? null : {id, mode}; render();
 }
@@ -687,6 +743,7 @@ function applyPanel() {
   e.redemptions.sort((a, b) => a.date.localeCompare(b.date));
   status_.textContent = ''; openPanel = null; afterChange();
 }
+// Removing: one redemption, one entry, or a whole group (Remove all / active / dormant).
 function removeRedemption(id, k) {
   const e = byId(id), r = e.redemptions[k];
   e.redemptions.splice(k, 1);
@@ -714,6 +771,7 @@ function removeGroup(which) {
   openPanel = null; clearResults(); render();
   status_.textContent = 'Removed ' + what + '. ' + (entries.length ? entries.length + ' line(s) left. Click Calculate to see the results again.' : 'The list is empty.');
 }
+// The 'Add SIP' button: validate the form and add a new entry.
 function addRow() {
   entries.push({
     id: newId(), kind: 'sip', redemptions: [], pauses: [], switched_from: null,
@@ -722,6 +780,7 @@ function addRow() {
   });
   $('f_name').value = ''; $('f_end').value = ''; render();
 }
+// The small menu opened by a row's Actions button (Edit, Redeem, Switch, Stop, Pause, Resume, Remove).
 /* ---------- the Actions menu of a row ---------- */
 let menuFor = null;
 function closeActions() { const m = $('actmenu'); m.style.display = 'none'; menuFor = null; }
@@ -752,6 +811,7 @@ document.addEventListener('keydown', e => {
   }
 });
 window.addEventListener('resize', () => { if (menuFor) closeActions(); });
+// Fund-name suggestions: while typing (3+ characters) ask /api/funds and show a drop-down. Old requests are cancelled so a late answer never overwrites a newer one.
 /* ---------- fund-name suggestions (Add SIP, Edit, Switch-to) ---------- */
 let sugTimer = null, sugCtl = null, sugInput = null, sugIdx = -1, sugSeq = 0;
 function sugHide() { $('sug').style.display = 'none'; sugIdx = -1; clearTimeout(sugTimer); if (sugCtl) sugCtl.abort(); sugSeq++; }
@@ -813,6 +873,7 @@ function showTab(t) {   // Results, Charts and SIP Info share the space, so ther
   if (on && tab === 'charts') charts.forEach(c => { try { c.resize(); } catch (e) {} });   // sizes were unknown while hidden
 }
 const fmtDay = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', {day: '2-digit', month: 'short', year: 'numeric'}) : '';
+// The SIP Info tab: first / last / next SIP date and instalment counts per row.
 function showInfo(data) {
   setTimeout(syncBadges, 0);
   const dash = '<span class="muted">-</span>';
@@ -842,6 +903,7 @@ function clearResults() {   // nothing from an earlier calculation stays on scre
   $('results').innerHTML = ''; $('charts').innerHTML = ''; $('sipinfo').innerHTML = ''; showTab();
   scheduleNote(0);   // no results, so no refresh is due until Calculate is clicked again
 }
+// Import: send the chosen Excel file to /api/upload and load the rows it returns.
 async function uploadExcel(input) {
   const file = input.files[0];
   if (!file) return;
@@ -858,6 +920,7 @@ async function uploadExcel(input) {
   }
   input.value = '';
 }
+// Export the list as an Excel file (/api/export).
 async function exportExcel() {
   if (!entries.length) { status_.textContent = 'Nothing to export yet.'; return; }
   const r = await fetch('/api/export', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(entries)});
@@ -868,6 +931,7 @@ async function exportExcel() {
 const ist = iso => new Date(iso).toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true}) + ' IST';
 let busy = false, autoTimer = null, again = false;
+// saveUi / restoreUi remember which tab, view and scroll position you were on across a refresh or redraw.
 function saveUi() {   // so a refresh does not reset what you were looking at
   return {tl: $('tl_view') ? $('tl_view').value : null, fund: $('tl_fund') ? $('tl_fund').value : null, gt: $('gt') ? $('gt').value : null, y: window.scrollY};
 }
@@ -879,6 +943,7 @@ function restoreUi(u) {
   if (u.gt && $('gt')) { $('gt').value = u.gt; $('gt').onchange(); }
   window.scrollTo(0, u.y);
 }
+// The Calculate / Refresh NAVs button: send the list to /api/calculate, then draw results, charts, SIP Info and alerts. Only one run at a time; a request made meanwhile runs right after.
 async function calculate(keep) {   // keep = true: a refresh (button or timer), the screen keeps its selections
   keep = keep === true;
   if (busy) { if (keep) again = true; return; }
@@ -898,6 +963,7 @@ async function calculate(keep) {   // keep = true: a refresh (button or timer), 
     status_.textContent = 'Could not refresh: ' + e.message + '. Showing the earlier numbers.';
   } finally { busy = false; setAuto(); if (again) { again = false; setTimeout(() => calculate(true), 0); } }   // restarts the timer, so the next refresh counts from now
 }
+// Automatic refresh timer (the 'Refresh every' drop-down).
 function setAuto() {
   clearInterval(autoTimer); autoTimer = null;
   const mins = +$('auto').value;
@@ -910,6 +976,7 @@ function scheduleNote(mins) {
   nextAt = mins ? new Date(Date.now() + mins * 60000) : null;
   $('next').textContent = nextAt ? 'Next refresh around ' + nextAt.toLocaleTimeString('en-IN', {timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true}) + ' IST' : '';
 }
+// Row order for the results tables (drag rows or use the arrows); saved in this browser.
 let order = [];                       // ids in the order you want rows shown
 function ordered(rows) {
   // Keep the saved order for ALL rows, even when only some are shown (an institution or one fund),
@@ -921,12 +988,14 @@ function ordered(rows) {
   return [...rows].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 let dragId = null;
+// Drag-and-drop reordering of result rows.
 function dropRow(target) {
   if (!dragId || dragId === target) return;
   order.splice(order.indexOf(dragId), 1);
   order.splice(order.indexOf(target), 0, dragId);
   dragId = null; showResults(last);
 }
+// Small text helpers for the result tables: '–' for empty values, the status text, and the cells for the money columns.
 const dash = v => v === null || v === undefined ? '–' : v;
 const stat = x => x.kind === 'lumpsum' ? 'Switch-in (one-time)' : (x.paused ? 'Paused' + (x.pause_to ? ' until ' + x.pause_to : ' (until resumed)') : x.active_sip ? 'Active SIP' : 'Stopped') +
   (x.status === 'Fully redeemed' ? ' · fully redeemed' : '');
@@ -949,6 +1018,7 @@ function moveRow(id, dir) {   // the ▲ ▼ buttons: same as dragging, and they
   order.splice(order.indexOf(nb) + (dir > 0 ? 1 : 0), 0, id);
   saveOrder(); showResults(last);
 }
+// The 'Every SIP row' table.
 function rowTable(rows) {   // every SIP row, with its own Active SIP column
   shownIds = ordered(rows).map(r => r.id);
   const num = s => `<div class="ctl">${s.row}<br><button class="mv" onclick="moveRow('${s.id}',-1)" title="Move up" aria-label="Move up">▲</button><button class="mv" onclick="moveRow('${s.id}',1)" title="Move down" aria-label="Move down">▼</button></div>`;
@@ -967,6 +1037,7 @@ const activeBar = x => `<table class="big"><tbody><tr><td><strong>Active SIPs: $
 const typeLabel = {buy: 'Buy', switch_in: 'Switch in', redeem: 'Redeem', switch_out: 'Switch out'};
 let perfOpen = false;
 const PERF_COLS = [['d1', 'Last 24 hours'], ['w1', '1 week'], ['m1', '1 month'], ['m6', '6 months'], ['y1', '1 year']];
+// One Performance cell: gain and % for a period (1 day ... 1 year).
 function perfCell(p, nav) {
   if (!p) return '<td class="muted" style="text-align:right">–</td>';
   const g = p.gain, c = Math.abs(g) < 0.5 ? '' : (g > 0 ? 'pos' : 'neg');
@@ -984,6 +1055,7 @@ function fixView(data) {   // after a refresh the old choice may no longer exist
 }
 function setViewInst(v) { viewInst = v; viewFund = ''; showResults(last); }
 function setViewFund(v) { viewFund = v; showResults(last); }
+// The View drop-downs (All / one institution / one fund). Every table, chart and export follows the chosen View.
 function viewSelects(data, pre = '') {
   let h = `<label>Show <select id="${pre}view" onchange="setViewInst(this.value)"><option value="all">All institutions combined</option>` +
     data.institutions.map(i => `<option value="${esc(i.institution)}"${i.institution === viewInst ? ' selected' : ''}>${esc(i.institution)}</option>`).join('') + '</select></label>';
@@ -1022,6 +1094,7 @@ function buildPicker(sel) {
 const syncBadges = () => document.querySelectorAll('select[data-act]').forEach(buildPicker);
 const syncBadge = buildPicker;
 document.addEventListener('change', e => { if (e.target.matches && e.target.matches('select[data-act]')) buildPicker(e.target); });
+// The Performance block for the chosen View.
 function perfView(data) {
   const row = (name, sub, perf, nav) => `<tr><td>${name}${sub ? `<br><span class="muted">${sub}</span>` : ''}</td>` + PERF_COLS.map(([k]) => perfCell(perf && perf[k], nav)).join('') + '</tr>';
   const inst = viewInst === 'all' ? null : data.institutions.find(i => i.institution === viewInst);
@@ -1034,11 +1107,13 @@ function perfView(data) {
     <table class="res"><thead><tr><th>Fund</th>${PERF_COLS.map(([, l]) => `<th style="text-align:right">${l}</th>`).join('')}</tr></thead><tbody>` +
     top + funds.map(f => row(esc(f.fund), `${esc(f.institution)} · ${f.rows.length} row(s)`, f.performance, true)).join('') + '</tbody></table>';
 }
+// A table of transactions (buys, redemptions, switches).
 function txTable(recs) {
   return '<table><thead><tr><th>Date</th><th>#</th><th>Fund</th><th>Type</th><th>From / to fund</th><th>NAV date used</th><th>Amount</th><th>NAV</th><th>Units</th></tr></thead><tbody>' +
     recs.map(r => `<tr><td>${r.date}${r.scheduled ? ` <span class="muted" title="Due on a weekend or holiday, so it happened on the next working day">(due ${r.scheduled})</span>` : ''}</td><td>${r.row}</td><td style="text-align:left">${esc(r.fund)}</td><td>${typeLabel[r.type] || r.type}</td><td style="text-align:left">${r.peer_fund ? esc(r.peer_fund) + ' (#' + r.peer_row + ')' : ''}</td><td>${r.nav_date}</td><td>${inr(r.amount)}</td><td>${r.nav}</td><td>${r.units}</td></tr>`).join('') +
     '</tbody></table>';
 }
+// Draw the whole Results tab for the chosen View: totals, By fund, Every SIP row, By institution.
 function showResults(data) {
   setTimeout(syncBadges, 0);
   last = data;
@@ -1093,6 +1168,7 @@ async function downloadExport(path, base, ext, extra) {   // every export follow
 const exportResults = (kind, withTx) => downloadExport(kind === 'pdf' ? '/api/export-results-pdf' : '/api/export-results', 'sip_results', kind === 'pdf' ? 'pdf' : 'xlsx', kind === 'pdf' && withTx ? ['transactions=true'] : []);
 const exportInfo = kind => downloadExport(kind === 'pdf' ? '/api/export-info-pdf' : '/api/export-info', 'sip_info', kind === 'pdf' ? 'pdf' : 'xlsx', []);
 
+// Charts (Chart.js). Two small plugins first: value labels at the end of bars, and a vertical guide line on the line chart.
 /* ---------- charts ---------- */
 const valueLabels = {  // value text at the end of each bar
   id: 'valueLabels',
@@ -1119,17 +1195,21 @@ const crosshair = {  // vertical guide line under the cursor on the line chart
   }
 };
 
+// Helper: HTML for one chart card (title, note, canvas of a given height).
 function box(title, note, height) {
   const id = 'c' + Math.random().toString(36).slice(2, 8);
   return {id, html: `<h3 id="${id}t">${title}</h3>${note ? `<p class="legend-note">${note}</p>` : ''}<div class="chartbox" style="height:${height}px"><canvas id="${id}"></canvas></div>`};
 }
+// Shorten long fund names for chart labels.
 function trunc(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
+// Ask the server for its version and mode: show the version, the Close app button (local only) or the Log out button (hosted only).
 fetch('/api/config').then(r => r.json()).then(c => {
   if (c.version) $('verLabel').textContent = c.version;
   if (c.can_shutdown) $('closeBtn').style.display = '';
   if (c.hosted) { $('logoutBtn').style.display = ''; $('noLogin').style.display = 'none'; }   // the hosted page does have a login
 }).catch(() => {});
+// logout: sign out of the hosted site. closeApp (below) stops the local server.
 async function logout() { try { await fetch('/logout', {method: 'POST'}); } catch (e) {} location.href = '/login'; }
 (function () {   // a session that has run out sends you back to the sign-in page
   const f = window.fetch;
@@ -1143,6 +1223,7 @@ async function closeApp() {
   window.close();   // works only if the browser allows it; the message above covers the rest
 }
 
+// Build all charts for the chosen View: the line chart over time, the bar charts and the 'more' charts.
 function drawCharts(data) {
   charts.forEach(c => c.destroy()); charts = [];
   const el = $('charts');
@@ -1221,6 +1302,7 @@ function drawCharts(data) {
     drawTime();
   };
   $('tl_fund').onchange = () => drawTime();
+  // Inside drawCharts: the invested-vs-value line chart; renderBars and renderMore draw the other charts.
   function drawTime() {
     const v = $('tl_view').value, fund = $('tl_fund_wrap').style.display === '' ? $('tl_fund').value : '', byMonth = rows => Object.fromEntries(rows.map(p => [p.month, p]));
     if (v === 'all') {
@@ -1339,6 +1421,7 @@ function drawCharts(data) {
   $('gt').onchange = renderMore;
   renderMore();
 }
+// Download the three charts as one picture or PDF, exactly as selected on screen.
 async function exportCharts(kind) {   // the three charts as one picture, exactly as selected
   if (!last || !charts.length) return;
   const boxes = [...$('charts').querySelectorAll('.chartbox')].filter(bx => bx.offsetParent !== null), titles = boxes.map(bx => bx.previousElementSibling && bx.previousElementSibling.tagName === 'P' ? bx.previousElementSibling.previousElementSibling : bx.previousElementSibling);
@@ -1379,6 +1462,7 @@ async function exportCharts(kind) {   // the three charts as one picture, exactl
   }
   const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = 'sip_charts' + tag + '.' + kind; a.click(); URL.revokeObjectURL(url);
 }
+// Apply a brightness level from the slider: save it, update the buttons and redraw the charts once the slider settles.
 let _themeTimer = null;
 function setTheme(level) {
   LEVEL = level; applyLevel(level);
@@ -1390,6 +1474,7 @@ function setTheme(level) {
 }
 setTheme(LEVEL);
 
+// On page load: bring back the saved list (and results if they were on screen). After a fresh sign-in the saved data is cleared first.
 (function restoreSaved() {   // a refresh keeps your list; only an import (or a new sign-in) replaces it
   if (new URLSearchParams(location.search).has('fresh')) {   // just signed in: start fresh
     try { ['sip-entries', 'sip-order', 'sip-calc'].forEach(k => localStorage.removeItem(k)); } catch (e) {}

@@ -1,4 +1,5 @@
 # secrets and keys: never commit
+# Secrets and keys. These must never reach GitHub (private key for the server, passwords, environment files).
 *.pem
 *.key
 .env
@@ -6,16 +7,19 @@
 sip.env
 
 # local environment and build leftovers
+# Local Python environment, caches and downloads that can be rebuilt.
 .venv/
 __pycache__/
 *.pyc
 *.zip
 
 # runtime data
+# Runtime data and logs.
 data/
 *.log
 
 # editors / OS
+# Editor and operating-system clutter.
 .vscode/
 .idea/
 .DS_Store
