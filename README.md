@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V57. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V58. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -296,3 +296,16 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 - A lumpsum row carries a blue **Lumpsum** tag (the orange tag stays for Switch-in). Its End date column shows the investment date, because a lumpsum ends the day it starts. It can be edited, redeemed from, switched or removed; Stop and Pause are not offered. A date in the future is refused.
 - A one-time row is `kind: "lumpsum"`; it is a Switch-in when `switched_from` is set and a plain Lumpsum otherwise (`isSwitchIn` / `isLump` in `index.html`). The calculation already handled one-time buys, so the only change in `calc.py` is that day 31 in a shorter month means the last day, and results now carry `is_switch_in`.
 - Excel: Type may now be `Lumpsum` (Amount required, End Date blank), on upload, export and in the template (a sample row was added at the end). Results show "Lumpsum (one-time)" in the Type / status column and in the Excel / PDF exports.
+
+## V58: React preview (slice 1)
+
+The page is being ported to React piece by piece. The classic page at `/` is unchanged and remains the real app.
+The React version is a preview at `/next` (locally http://127.0.0.1:8080/next). It has only the self-contained windows so far:
+**Projection**, **Market Holidays** and **Guide**, plus the brightness slider. The SIP list, results and charts come in later slices.
+
+* Source is in `frontend/src` (Vite + React 18 + Chart.js). Built files are committed in `app/static/react`, so **you do not need Node.js** to run or deploy.
+* To change the React code: install Node LTS, then `cd frontend && npm install && npm run build` (or `npm run dev` for live reload on http://localhost:5173, proxying `/api` to port 8080).
+* `frontend/src/styles.css` is a copy of the classic page's CSS, so both look identical. If you change one, change the other until the classic page is retired.
+* Brightness uses the same browser key (`sip-level`), so the setting carries across both pages.
+* `projection.js` is the same maths as the classic page's `projCalc`/`projNeeded`. Test `ui52.py` checks both pages give identical output.
+* `node_modules/` and `frontend/.vite/` are git-ignored.
