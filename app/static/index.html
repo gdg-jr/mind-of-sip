@@ -188,7 +188,7 @@
 </head>
 <body>
 <!-- Header: title and version, brightness control, Close app (local copy only) and Log out (hosted copy only). -->
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V62</span></h1>
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V63</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
@@ -1169,7 +1169,7 @@ function perfView(data) {
 // A table of transactions (buys, redemptions, switches).
 function txTable(recs) {
   return '<table><thead><tr><th>Date</th><th>#</th><th>Fund</th><th>Type</th><th>From / to fund</th><th>NAV date used</th><th>Amount</th><th>NAV</th><th>Units</th></tr></thead><tbody>' +
-    recs.map(r => `<tr><td>${r.date}${r.scheduled ? ` <span class="muted" title="Due on a weekend or holiday, so it happened on the next working day">(due ${r.scheduled})</span>` : ''}</td><td>${r.row}</td><td style="text-align:left">${esc(r.fund)}</td><td>${typeLabel[r.type] || r.type}</td><td style="text-align:left">${r.peer_fund ? esc(r.peer_fund) + ' (#' + r.peer_row + ')' : ''}</td><td>${r.nav_date}</td><td>${inr(r.amount)}</td><td>${r.nav}</td><td>${r.units}</td></tr>`).join('') +
+    recs.map(r => `<tr><td>${r.date}${r.scheduled ? ` <span class="muted" title="Due on a weekend or holiday, so it happened on the next working day">(due ${r.scheduled})</span>` : ''}</td><td>${r.row}</td><td style="text-align:left">${esc(r.fund)}</td><td>${r.lump && r.type === 'buy' ? 'Lumpsum' : (typeLabel[r.type] || r.type)}</td><td style="text-align:left">${r.peer_fund ? esc(r.peer_fund) + ' (#' + r.peer_row + ')' : ''}</td><td>${r.nav_date}</td><td>${inr(r.amount)}</td><td>${r.nav}</td><td>${r.units}</td></tr>`).join('') +
     '</tbody></table>';
 }
 // Draw the whole Results tab for the chosen View: totals, By fund, Every SIP row, By institution.
