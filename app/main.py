@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import RedirectResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook, load_workbook
 from pydantic import BaseModel
@@ -20,7 +20,7 @@ from . import auth, calc, report
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here AND in index.html (id="verLabel") when you release.
-VERSION = "V63"
+VERSION = "V64"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -141,21 +141,29 @@ def health():
     return {"ok": True}
 
 
-# The page itself. Everything else is loaded by JavaScript from the /api/... URLs below.
+# The page itself. Since V64 the main page ("/") is the React build from the frontend/ folder (built files in app/static/react; run
+# `npx vite build` in frontend/ to rebuild). Everything else is loaded by JavaScript from the /api/... URLs below.
+# If the React build is missing (nobody ran the build), "/" falls back to the classic page so the app never shows a blank screen.
 @app.get("/")
 def index():
+    f = STATIC / "react" / "index.html"
+    if not f.exists():
+        f = STATIC / "index.html"
     # never let the browser keep an old copy of the page: after an update it must load the new one
+    return FileResponse(f, headers={"Cache-Control": "no-store"})
+
+
+# The classic page (plain HTML + JavaScript, no build step). Kept as a safety net next to the React page: same features, same saved list
+# in the browser, same /api/... calls. Open it at /classic if something on the main page misbehaves.
+@app.get("/classic")
+def classic_page():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
 
-# The React version of the page (work in progress, built slice by slice from the frontend/ folder; see README). It is served next to
-# the classic page, which stays at "/". The built files are in app/static/react (run `npm run build` in frontend/ to rebuild them).
+# "/next" was the address of the React preview before V64. Old bookmarks still work: they go to the main page.
 @app.get("/next")
-def react_page():
-    f = STATIC / "react" / "index.html"
-    if not f.exists():
-        raise HTTPException(status_code=404, detail="The React page has not been built yet.")
-    return FileResponse(f, headers={"Cache-Control": "no-store"})
+def react_preview_moved():
+    return RedirectResponse("/", status_code=307)
 
 
 # ---- Fund search ----
