@@ -104,6 +104,13 @@
   @media (prefers-reduced-motion: reduce) { .live, .paused-live { animation: none; } }
   /* Layout helpers: form rows, positive / negative colours, muted text, the big numbers on top. */
   .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  /* The Add SIPs form: the fields along the top, 'Find fund name' under the Fund name box, and the buttons in one group on the right
+     of the End date, lined up with the input boxes (the empty 'lbl-gap' line stands in for the label text above the boxes). */
+  .row.addrow { align-items: flex-start; }
+  .addrow .namecol { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .addrow .btns { display: flex; flex-direction: column; }
+  .addrow .btns .lbl-gap { display: block; font-size: 13px; margin-bottom: 2px; visibility: hidden; }
+  .addrow .btns .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .pos { color: var(--pos-text); } .neg { color: var(--neg-text); }
   .muted { color: var(--text-2); font-size: 12px; }
   #status { margin-left: 12px; color: var(--text-2); }
@@ -148,6 +155,7 @@
     .row > label, .bar > label { flex: 1 1 130px; margin-right: 0; }
     .row > label input, .row > label select { width: 100% !important; box-sizing: border-box; }
     .row > label:first-child { flex-basis: 100%; }
+    .addrow .namecol { flex-basis: 100%; } .addrow .namecol label { display: block; width: 100%; margin-right: 0; }
     .tabs button { flex: 1; padding: 10px 8px; }
     .stats { gap: 18px; } .stat .v { font-size: 21px; }
     img.brand { width: 70% !important; max-width: 260px; margin: 0 auto !important; flex-basis: auto !important; }
@@ -188,28 +196,32 @@
 </head>
 <body>
 <!-- Header: title and version, brightness control, Close app (local copy only) and Log out (hosted copy only). -->
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V64</span></h1>
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V65</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
-  <button id="logoutBtn" onclick="logout()" style="display:none">Log out</button></div></div>
+  <button id="logoutBtn" onclick="logout()" style="display:none">Log out</button>
+  <!-- Back to the main (React) page. Until the classic page is retired both stay available. -->
+  <a id="reactLink" href="/" title="The main page (the newer version of this page; same list, same features)">New page</a></div></div>
 
 <!-- Top card: the 'Add SIP' form (fund name, start, day, amount, end date), Find fund name, Market Holidays, Projection, the Excel upload, and the logo with the Guide button. -->
 <div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
  <div style="flex:1 1 640px;min-width:0">
   <h2 style="margin-top:0">1. Add SIPs</h2>
-  <div class="row">
-    <label>Fund name<input class="name" id="f_name" placeholder="e.g. HDFC Flexi Cap Direct Growth"></label>
+  <div class="row addrow">
+    <div class="namecol"><label>Fund name<input class="name" id="f_name" placeholder="e.g. HDFC Flexi Cap Direct Growth"></label>
+      <button class="b-blue" onclick="openFinder()" title="Browse every fund in the source, by institution, and pick one">Find fund name</button></div>
     <label>Start year<input id="f_year" type="number" value="2022" style="width:80px"></label>
     <label>Start month<select id="f_month" style="width:120px"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
     <label>Day of month<input id="f_day" type="number" min="1" max="31" value="5" style="width:70px"></label>
     <label>Amount (₹)<input id="f_amt" type="number" value="5000" style="width:90px"></label>
     <label>End date <span class="muted">(blank = ongoing)</span><input id="f_end" type="date"></label>
+    <div class="btns"><span class="lbl-gap" aria-hidden="true">&nbsp;</span><div class="btnrow">
     <button onclick="addRow()">Add SIP</button>
     <button onclick="addLump()" title="Record ONE investment made on the date given (start year, month and day). It does not repeat every month. The End date box is not used.">Add Lumpsum</button>
-    <button class="b-blue" onclick="openFinder()" title="Browse every fund in the source, by institution, and pick one">Find fund name</button>
     <button onclick="openHolidays()" title="Days the market is closed, year by year">Market Holidays</button>
     <button class="b-blue" onclick="openProj()" title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
+    </div></div>
   </div>
   <p class="muted">Or upload an Excel file (SIPs sheet, plus an optional Redemptions sheet; the template explains it):
     <input type="file" id="xl" accept=".xlsx" onchange="uploadExcel(this)">
@@ -1554,6 +1566,6 @@ setTheme(LEVEL);
 })();
 updateRemoveButtons();
 </script>
-<p id="disclaimer" class="neg" style="font-size:12px;margin:22px 4px 14px;line-height:1.5">'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
+<p id="disclaimer" class="neg" style="font-size:12px;margin:22px 4px 14px;line-height:1.5;text-align:center">'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
 </body>
 </html>

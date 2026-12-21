@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V64. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V65. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -377,3 +377,11 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - The "React preview" tag is gone; the header link now reads "Classic page" and opens `/classic`.
 - Differences between the two pages that were noticed while testing the live site are to be fixed later (the classic page is the reference until then).
 - Tests: `ui58.py` covers the routes; the older tests now open `/classic` for the classic page and `/` for the React page.
+
+## V65: small fixes after trying the main page on the live site
+
+- **Scroll jump (React):** opening the Actions menu focused its first item before the menu was moved under its button, so the browser scrolled to the top of the page. The focus now uses `preventScroll` (`SipList.jsx`), so Pause / Resume (and every other action) keep you on the row you were working on.
+- **Link back to the new page:** the classic page's header has a "New page" link to `/` (the React page has "Classic page" to `/classic`).
+- **Add SIPs layout (both pages):** "Find fund name" sits under the Fund name box; Add SIP, Add Lumpsum, Market Holidays and Projection are one group beside the End date, lined up with the input boxes. On narrower screens the End date and the group wrap together to a second line.
+- **Disclaimer:** centred at the bottom of both pages.
+- Tests: `ui59.py` (scroll position after Pause / Resume, using real mouse clicks), `ui60.py` (layout at three widths, centred disclaimer, the links).

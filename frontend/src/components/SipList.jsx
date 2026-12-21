@@ -45,7 +45,9 @@ export default function SipList({ entries, change, clear, status, say, panel, se
     const left = Math.max(8, Math.min(r.left + scrollX, scrollX + vw - w - 8));
     const below = r.bottom + scrollY + 4, fits = r.bottom + m.offsetHeight + 8 < innerHeight;
     setMenu({ ...menu, placed: true, left, top: fits ? below : Math.max(scrollY + 8, r.top + scrollY - m.offsetHeight - 4) });
-    m.querySelector('button').focus();
+    // preventScroll: the menu is only moved under its button by the setMenu above AFTER this line runs, so without it the browser scrolls to
+    // wherever the not-yet-placed menu sits (the top of the page) and the list jumps away from the row you were working on
+    m.querySelector('button').focus({ preventScroll: true });
   }, [menu]);
 
   const openActions = (id, btn) => setMenu(menu && menu.id === id ? null : { id, btn });
