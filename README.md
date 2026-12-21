@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V63. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V64. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -300,7 +300,7 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 ## V58: React preview (slice 1)
 
 The page is being ported to React piece by piece. The classic page at `/` is unchanged and remains the real app.
-The React version is a preview at `/next` (locally http://127.0.0.1:8080/next). It has only the self-contained windows so far:
+The React version (a preview at `/next` until V63; the main page since V64) (locally http://127.0.0.1:8080/next). It has only the self-contained windows so far:
 **Projection**, **Market Holidays** and **Guide**, plus the brightness slider. The SIP list, results and charts come in later slices.
 
 * Source is in `frontend/src` (Vite + React 18 + Chart.js). Built files are committed in `app/static/react`, so **you do not need Node.js** to run or deploy.
@@ -369,3 +369,11 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - `main.jsx` handles `?fresh` (just signed in: the saved list is cleared before the page reads it) and sends any 401 answer to `/login`.
 - A Lumpsum line's one-time purchase now reads **Lumpsum** instead of Buy in the Transactions tables (both pages), the Excel exports and the PDFs. The server marks it with `"lump": true` on the record (`app/calc.py`); SIP instalments still read Buy.
 - Test: `ui57.py` compares the whole page text for the local, no-shutdown and hosted modes, logo/Guide position, Log out, Close app, `?fresh`, the 401 redirect and the Lumpsum label.
+
+## V64: the React page becomes the main page
+
+- `/` now serves the React build (`app/static/react`). The old plain-HTML page is kept at **`/classic`** as a safety net: same features, same list in the browser, same `/api/...` calls. If the React build is ever missing, `/` falls back to the classic page.
+- `/next` (the old preview address) redirects to `/`, so old bookmarks keep working. The sign-in page sends you to `/?fresh=1`, which the React page handles.
+- The "React preview" tag is gone; the header link now reads "Classic page" and opens `/classic`.
+- Differences between the two pages that were noticed while testing the live site are to be fixed later (the classic page is the reference until then).
+- Tests: `ui58.py` covers the routes; the older tests now open `/classic` for the classic page and `/` for the React page.

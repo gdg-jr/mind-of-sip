@@ -15,7 +15,7 @@ import { download } from './format.js';
 import * as store from './entries.js';
 import { applyLevel, savedLevel, saveLevel } from './theme.js';
 
-// The React version of the page, built slice by slice. So far: the header, the brightness control, the three windows (Projection,
+// The main page (since V64; before that a preview at /next). It was built slice by slice. So far: the header, the brightness control, the three windows (Projection,
 // Market Holidays, Guide), the Add SIP / Add Lumpsum form, the SIP list with its Actions menu, Calculate / Refresh NAVs / Auto refresh,
 // the Heads-up strip and the Results, Charts and SIP Info tabs, Find fund name with the suggestions, and the Excel upload. Page furniture: logo, Log out / Close app, disclaimer, ?fresh and the 401 redirect (the last two live in main.jsx).
 export default function App() {
@@ -122,13 +122,13 @@ export default function App() {
           {/* the local copy has no login; the hosted copy does (and shows Log out instead) */}
           {!config.hosted && <><span id="noLogin" className="muted">(standalone, no login)</span>{' '}</>}
           <span id="verLabel" className="muted" style={{ fontSize: 11, fontWeight: 'normal' }} title="If this is not the newest number you were given, you are looking at an old copy">{config.version}</span>{' '}
-          <span id="previewTag" className="tag preview">React preview</span>
         </h1>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <BrightnessControl level={level} onChange={setLevel} />
           {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
           {config.hosted && <button id="logoutBtn" onClick={logout}>Log out</button>}
-          <a id="classicLink" href="/">← Classic page</a>
+          {/* the old HTML page, kept as a safety net */}
+          <a id="classicLink" href="/classic" title="The older plain-HTML version of this page (same list, same features)">Classic page</a>
         </div>
       </div>
 
