@@ -180,7 +180,7 @@ export default function App() {
       {open === 'guide' && <GuideWindow onClose={close} />}
 
       {/* the disclaimer line, word for word as on the classic page */}
-      <p id="disclaimer" className="neg" style={{ fontSize: 12, margin: '22px 4px 14px', lineHeight: 1.5 }}>'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
+      <p id="disclaimer" className="neg" style={{ fontSize: 12, margin: '22px 4px 14px', lineHeight: 1.5, textAlign: 'center' }}>'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
       </div>
       <FundFinder open={finding} onClose={closeFinder} />
     </>

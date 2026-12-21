@@ -59,6 +59,13 @@
   @media (prefers-reduced-motion: reduce) { .live, .paused-live { animation: none; } }
   /* Layout helpers: form rows, positive / negative colours, muted text, the big numbers on top. */
   .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  /* The Add SIPs form: the fields along the top, 'Find fund name' under the Fund name box, and the buttons in one group on the right
+     of the End date, lined up with the input boxes (the empty 'lbl-gap' line stands in for the label text above the boxes). */
+  .row.addrow { align-items: flex-start; }
+  .addrow .namecol { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .addrow .btns { display: flex; flex-direction: column; }
+  .addrow .btns .lbl-gap { display: block; font-size: 13px; margin-bottom: 2px; visibility: hidden; }
+  .addrow .btns .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
   .pos { color: var(--pos-text); } .neg { color: var(--neg-text); }
   .muted { color: var(--text-2); font-size: 12px; }
   #status { margin-left: 12px; color: var(--text-2); }
@@ -103,6 +110,7 @@
     .row > label, .bar > label { flex: 1 1 130px; margin-right: 0; }
     .row > label input, .row > label select { width: 100% !important; box-sizing: border-box; }
     .row > label:first-child { flex-basis: 100%; }
+    .addrow .namecol { flex-basis: 100%; } .addrow .namecol label { display: block; width: 100%; margin-right: 0; }
     .tabs button { flex: 1; padding: 10px 8px; }
     .stats { gap: 18px; } .stat .v { font-size: 21px; }
     img.brand { width: 70% !important; max-width: 260px; margin: 0 auto !important; flex-basis: auto !important; }

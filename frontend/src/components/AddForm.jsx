@@ -24,17 +24,22 @@ export default function AddForm({ entries, setEntries, say, openFinder, children
   };
 
   return (
-    <div className="row">
+    // addrow: the fields along the top, Find fund name under the Fund name box, and all the buttons in one group (see .addrow in styles.css)
+    <div className="row addrow">
+      <div className="namecol">
       <label>Fund name<NameInput id="f_name" ref={nameRef} placeholder="e.g. HDFC Flexi Cap Direct Growth" value={f.name} onValue={(n) => setF((cur) => ({ ...cur, name: n }))} /></label>
+      <button className="b-blue" onClick={() => openFinder((n) => setF((cur) => ({ ...cur, name: n })), 'f_name')} title="Browse every fund in the source, by institution, and pick one">Find fund name</button>
+      </div>
       <label>Start year<input id="f_year" type="number" style={{ width: 80 }} value={f.year} onChange={set('year')} /></label>
       <label>Start month<select id="f_month" style={{ width: 120 }} value={f.month} onChange={set('month')}><MonthOptions /></select></label>
       <label>Day of month<input id="f_day" type="number" min="1" max="31" style={{ width: 70 }} value={f.day} onChange={set('day')} /></label>
       <label>Amount (₹)<input id="f_amt" type="number" style={{ width: 90 }} value={f.amount} onChange={set('amount')} /></label>
       <label>End date <span className="muted">(blank = ongoing)</span><input id="f_end" type="date" value={f.end} onChange={set('end')} /></label>
+      <div className="btns"><span className="lbl-gap" aria-hidden="true">&nbsp;</span><div className="btnrow">
       <button onClick={onAddSip}>Add SIP</button>
       <button onClick={onAddLump} title="Record ONE investment made on the date given (start year, month and day). It does not repeat every month. The End date box is not used.">Add Lumpsum</button>
-      <button className="b-blue" onClick={() => openFinder((n) => setF((cur) => ({ ...cur, name: n })), 'f_name')} title="Browse every fund in the source, by institution, and pick one">Find fund name</button>
       {children}
+      </div></div>
     </div>
   );
 }
