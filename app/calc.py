@@ -529,16 +529,23 @@ def calculate_entry(e, by_id, today):
         d = date(y, m, min(int(e["day_of_month"]), calendar.monthrange(y, m)[1]))   # day 31 in a 30-day month means the last day
         switched = bool(e.get("switched_from"))
         amt = e.get("_proceeds") if switched else e.get("amount")
-        buys = [(d, float(amt), switched)] if amt and d <= today else []
+        buys = [(d, float(amt), switched, d)] if amt and d <= today else []
     else:
         amount = float(e["amount"])
-        buys = [
-            (d, amount, False)
-            for d in month_dates(
-                e["start_year"], e["start_month"], e["day_of_month"], today, end_date
-            )
-            if not paused_on(pauses, d)          # no installment while the SIP is paused
-        ]
+        # "moves" = date changes the user made to single instalments in the Transactions table: {scheduled date: new date}.
+        # The key is the date the schedule produced (before any weekend / holiday shift), so the change survives a refresh.
+        moves = e.get("moves") or {}
+        buys = []
+        for d in month_dates(e["start_year"], e["start_month"], e["day_of_month"], today, end_date):
+            if paused_on(pauses, d):             # no installment while the SIP is paused
+                continue
+            nd = parse_end_date(moves.get(d.isoformat()))
+            if nd is not None and nd != d:
+                if nd > today:
+                    continue                      # moved to a day that has not come yet: not bought yet
+                buys.append((nd, amount, False, d))   # (date to buy on, amount, internal, scheduled date)
+            else:
+                buys.append((d, amount, False, d))
     # Institution of an entry: the fund house from MFApi, or the first word of the scheme name if that is missing.
     inst_of = lambda x: x["_house"] or x["_scheme"]["schemeName"].split()[0]
     own_inst = inst_of(e)
@@ -546,8 +553,8 @@ def calculate_entry(e, by_id, today):
     # a switch within the same institution is not money entering or leaving it
     switch_in_external = bool(src) and "_error" not in src and inst_of(src) != own_inst
     # Step 2: turn each purchase into units at the right NAV. 'internal' = money that arrived by a switch.
-    for d, amt, internal in buys:
-        scheduled = d
+    for d, amt, internal, scheduled in buys:
+        moved = scheduled != d and not internal      # the user moved this instalment to another day
         if internal:                       # a switch-in follows the redemption's date and NAV rule
             hit = nav_on_or_before(navs, d)
         else:                              # SIP / lump sum on a weekend or holiday happens on the next working day
@@ -562,6 +569,7 @@ def calculate_entry(e, by_id, today):
         # "lump" marks the one-time buy of a Lumpsum line, so screens and reports can call it "Lumpsum" instead of "Buy"
         events.append({"type": "switch_in" if internal else "buy", "lump": bool(lumpsum), "date": d.isoformat(),
                        "scheduled": scheduled.isoformat() if scheduled != d else None,
+                       "moved": moved,        # True = the date was changed by hand (shown as "moved from ..." instead of "due ...")
                        "nav_date": nd.isoformat(), "amount": round(amt, 2), "nav": nav,
                        "units": units, "_u": units, "_d": d, "_ext": switch_in_external,
                        "_peer": src["id"] if (internal and src) else None})
@@ -689,7 +697,7 @@ def calculate_entry(e, by_id, today):
         "current_value": round(current_value, 2),
         "gain": round(gain, 2),
         "xirr_pct": None if x is None else round(x * 100, 2),
-        "records": [{**{k: v for k, v in ev.items() if not k.startswith("_")}, "peer_id": ev.get("_peer")}
+        "records": [{**{k: v for k, v in ev.items() if not k.startswith("_")}, "peer_id": ev.get("_peer"), "entry_id": e["id"]}
                     for ev in events],
         "_flows": flows,
         "_perf": performance(events, navs),
@@ -912,7 +920,7 @@ def run(entries, client=None, today=None):
     # name the other side of every switch: which fund the money came from / went to
     for r in results:
         for rec in r.get("records", []):
-            peer = done.get(rec.pop("peer_id", None))
+            peer = done.get(rec.get("peer_id"))   # peer_id stays in the record: the page needs it to move both sides of a switch (Edit date)
             rec["peer_row"] = peer["row"] if peer else None
             rec["peer_fund"] = peer["matched_fund"] if peer else None
     # Step D: build the aggregates. Rows with errors (fund not found) are shown but left out of the totals.

@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V65. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V66. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -385,3 +385,15 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - **Add SIPs layout (both pages):** "Find fund name" sits under the Fund name box; Add SIP, Add Lumpsum, Market Holidays and Projection are one group beside the End date, lined up with the input boxes. On narrower screens the End date and the group wrap together to a second line.
 - **Disclaimer:** centred at the bottom of both pages.
 - Tests: `ui59.py` (scroll position after Pause / Resume, using real mouse clicks), `ui60.py` (layout at three widths, centred disclaimer, the links).
+
+## V66: paginated Transactions table and Edit date
+
+- **Pages (React page):** the Transactions table in the Results tab shows 15, 30 or 50 rows per page (Rows per page box; Previous / Next above and below; the choice is remembered in the browser as `sip-txsize`). The bar appears when there are more than 15 transactions.
+- **Edit date (React page):** every transaction row has an Edit date button. What it changes depends on the row:
+  - a SIP instalment: only that one instalment is bought on the new day; the SIP line is unchanged. It is stored on the line as `moves` (`{scheduled date: new date}`), the row shows "(moved from ...)" and the box offers "Back to scheduled date";
+  - a Lumpsum: the date of the investment; a Redeem: the date of that redemption; a Switch (either side): the redemption and the switch-in move together.
+  Dates in the future are refused. Editing a SIP's start year / month / day clears its `moves`, because they were keyed to the old schedule.
+- **Server:** `app/calc.py` applies `moves` when it lists a SIP's purchases (a move to a day that has not come yet means "not bought yet"); records now carry `entry_id`, `moved`, and keep `peer_id`. `Entry` has a `moves` field.
+- **Excel:** "Export list to Excel" writes an optional **Date changes** sheet (SIP #, Fund Name, Scheduled Date, New Date) and Upload reads it back, so the changes survive an export / import.
+- The classic page (`/classic`) has no pagination or Edit date; it ignores `moves` (it is the safety net, not the place for new features).
+- Tests: `ui61.py` (paging, Edit date for each kind of row, refusal of a future date, Excel round trip). `ui54/55/57` compare the pages above the Transactions table only.

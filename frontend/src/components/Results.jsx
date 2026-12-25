@@ -23,7 +23,8 @@ export async function downloadExport(data, view, order, path, base, ext, extra) 
 }
 
 // The Results tab for the chosen View: totals, By fund, Every SIP row, By institution (or the Performance block).
-export default function Results({ data, view, setView, perfOpen, setPerfOpen, order, setOrder }) {
+// onTxDate(record, newDate) changes the date of one transaction and returns an error text (or null) - it lives in App, which owns the list
+export default function Results({ data, view, setView, perfOpen, setPerfOpen, order, setOrder, onTxDate }) {
   const dragRef = useRef(null);                    // id of the row being dragged
   const { inst, fund } = view;
   // 'full' is the order of ALL rows; the tables show only the rows of the chosen View, in this order
@@ -52,7 +53,7 @@ export default function Results({ data, view, setView, perfOpen, setPerfOpen, or
       </tbody></table></Tw>
       <h3>Rows of this institution</h3><RowTable rows={data.sips.filter((s) => rows.includes(s.row))} order={full} setOrder={setOrder} dragRef={dragRef} />
       <h3>Transactions</h3>
-      <TxTable recs={fs.flatMap((f) => f.records.map((r) => ({ ...r, fund: f.fund }))).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.row - b.row))} />
+      <TxTable key={'i' + inst} onDate={onTxDate} recs={fs.flatMap((f) => f.records.map((r) => ({ ...r, fund: f.fund }))).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.row - b.row))} />
     </>;
   } else {
     const f = data.funds.find((x) => String(x.scheme_code) === fund);
@@ -61,7 +62,7 @@ export default function Results({ data, view, setView, perfOpen, setPerfOpen, or
       <ActiveBar x={f} />
       <p className="muted">{f.institution} · {f.rows.length} row(s) · Units {f.units} · latest NAV {f.latest_nav} ({f.latest_nav_date}). Switches count as money in/out here.</p>
       <h3>Rows of this fund</h3><RowTable rows={data.sips.filter((s) => f.rows.includes(s.row))} order={full} setOrder={setOrder} dragRef={dragRef} />
-      <h3>Transactions</h3><TxTable recs={f.records.map((r) => ({ ...r, fund: f.fund }))} />
+      <h3>Transactions</h3><TxTable key={'f' + fund} onDate={onTxDate} recs={f.records.map((r) => ({ ...r, fund: f.fund }))} />
     </>;
   }
 

@@ -20,7 +20,7 @@ from . import auth, calc, report
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here AND in index.html (id="verLabel") when you release.
-VERSION = "V65"
+VERSION = "V66"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -36,6 +36,8 @@ SIP_COLUMNS = ["#", "Fund Name", "Start Year", "Start Month", "Day Of Month", "A
 RED_COLUMNS = ["SIP #", "Fund Name", "Action", "Date", "Amount (blank = entire holding)",
                "Switch To #", "Switch To Fund"]
 PAUSE_COLUMNS = ["SIP #", "Fund Name", "Paused From", "Resume On (blank = until resumed)", "Months"]
+# Sheet "Date changes": one SIP instalment bought on another day than the schedule says (changed in the Transactions table).
+MOVE_COLUMNS = ["SIP #", "Fund Name", "Scheduled Date", "New Date"]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 # Text of the "Read me" sheet added to every exported workbook (one list = one row).
 README_LINES = [
@@ -58,6 +60,9 @@ README_LINES = [
     ["  leave it blank if the SIP stays paused until you resume it. If Resume On is blank but Months is filled,"],
     ["  the SIP resumes that many months after Paused From."],
     ["  To stop a SIP for good, fill in End Date on the SIPs sheet."],
+    [""],
+    ["Sheet Date changes (optional): one instalment of a SIP bought on a different day than its schedule says."],
+    ["  Scheduled Date = the day the schedule gives (before any weekend / holiday shift). New Date = the day it was really bought."],
 ]
 
 
@@ -108,6 +113,8 @@ class Entry(BaseModel):
     redemptions: list[Redemption] = []
     pauses: list[Pause] = []
     switched_from: Optional[str] = None
+    # One-off date changes to single SIP instalments: {scheduled date: new date}, both as YYYY-MM-DD (see calculate_entry)
+    moves: dict[str, str] = {}
 
 
 # Holds the running uvicorn server when started by run_server.py. It is what lets the Close button stop the app.
@@ -229,7 +236,7 @@ async def upload(file: UploadFile = File(...)):
             "id": rid(no), "kind": "sip", "fund_name": str(get(row, "name")),
             "start_year": int(get(row, "year")), "start_month": int(get(row, "month")),
             "day_of_month": int(get(row, "day")), "amount": _num(get(row, "amount")),
-            "end_date": _iso(get(row, "end")), "redemptions": [], "pauses": [], "switched_from": None,
+            "end_date": _iso(get(row, "end")), "redemptions": [], "pauses": [], "switched_from": None, "moves": {},
         }
         kind_text = str(get(row, "type") or "").strip().lower()
         if kind_text.startswith("lump"):       # one investment on the date given; no end date, keeps its Amount
@@ -256,6 +263,18 @@ async def upload(file: UploadFile = File(...)):
             if end is None and months:
                 end = calc.add_months(date.fromisoformat(start), months).isoformat()
             tgt["pauses"].append({"paused_from": start, "resume_on": end, "months": months})
+
+    # Optional sheet: date changes of single instalments, attached to the SIP whose # they name.
+    if "Date changes" in wb.sheetnames:
+        ms = wb["Date changes"]
+        c3 = _cols(ms, {"src": ["sip#"], "old": ["scheduleddate"], "new": ["newdate"]})
+        for row in ms.iter_rows(min_row=2, values_only=True):
+            g = lambda k: row[c3[k]] if k in c3 and c3[k] < len(row) else None
+            if not row or g("src") in (None, "") or not g("old") or not g("new"):
+                continue
+            tgt = entries.get(int(g("src")))
+            if tgt is not None and tgt["kind"] == "sip":
+                tgt["moves"][_iso(g("old"))] = _iso(g("new"))
 
     # Third sheet (optional): redemptions and switches, attached to the SIP whose # they name.
     if "Redemptions" in wb.sheetnames:
@@ -304,7 +323,7 @@ def _xlsx_response(wb: Workbook, filename: str):
 
 
 # Build the export workbook: sheets SIPs, Redemptions, Pauses and a Read me, with column widths and date / rupee formats.
-def _workbook(rows, redemptions, pauses=()):
+def _workbook(rows, redemptions, pauses=(), moves=()):
     """rows: SIPs-sheet rows (without #); redemptions / pauses: rows of those sheets."""
     wb = Workbook()
     ws = wb.active
@@ -339,6 +358,16 @@ def _workbook(rows, redemptions, pauses=()):
     for col in "CD":
         for cell in pz[col][1:]:
             cell.number_format = "yyyy-mm-dd"
+    if moves:                                      # the sheet only exists when there is something in it
+        mv = wb.create_sheet("Date changes")
+        mv.append(MOVE_COLUMNS)
+        for r in moves:
+            mv.append(r)
+        for col, width in zip("ABCD", (7, 48, 15, 12)):
+            mv.column_dimensions[col].width = width
+        for col in "CD":
+            for cell in mv[col][1:]:
+                cell.number_format = "yyyy-mm-dd"
     info = wb.create_sheet("Read me")
     for line in README_LINES:
         info.append(line)
@@ -351,8 +380,11 @@ def _workbook(rows, redemptions, pauses=()):
 def export(entries: list[Entry]):
     """Export the list in the same layout the upload expects."""
     no_of = {e.id: i for i, e in enumerate(entries, start=1) if e.id}
-    rows, reds, pauses = [], [], []
+    rows, reds, pauses, moves = [], [], [], []
     for i, e in enumerate(entries, start=1):
+        for old, new in sorted(e.moves.items()):
+            if e.kind == "sip":
+                moves.append([i, e.fund_name, calc.parse_end_date(old), calc.parse_end_date(new)])
         for p in e.pauses:
             pauses.append([i, e.fund_name, calc.parse_end_date(p.paused_from),
                            calc.parse_end_date(p.resume_on), p.months])
@@ -370,7 +402,7 @@ def export(entries: list[Entry]):
             reds.append([i, e.fund_name, "Switch" if to_no else "Redeem",
                          calc.parse_end_date(r.date), r.amount, to_no,
                          next((x.fund_name for x in entries if x.id == r.switch_to), None)])
-    return _xlsx_response(_workbook(rows, reds, pauses), "my_sips.xlsx")
+    return _xlsx_response(_workbook(rows, reds, pauses, moves), "my_sips.xlsx")
 
 
 # A sample workbook with every feature (SIP, redeem, switch, pause) that users can download, fill in and upload.
