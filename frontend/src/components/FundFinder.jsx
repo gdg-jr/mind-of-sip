@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 export default function FundFinder({ open, onClose }) {
   const [q, setQ] = useState('');                   // words in the name
   const [inst, setInst] = useState('');             // chosen institution ('' = all)
-  const [instq, setInstq] = useState('');           // words that shorten the institution list
+  const [instq, setInstq] = useState('');           // what is in the one Institution box: typed words, or the name of the chosen institution
+  const [instOpen, setInstOpen] = useState(false);  // is the institution list showing under the box?
+  const [hi, setHi] = useState(0);                  // the highlighted line of that list (arrow keys)
   const [direct, setDirect] = useState(true);       // Direct plans, Growth option only
   const [regular, setRegular] = useState(false);     // Regular plans, Growth option only (both ticked = both kinds; none ticked = every plan)
   const [page, setPage] = useState(1);
@@ -29,7 +31,7 @@ export default function FundFinder({ open, onClose }) {
       const j = await r.json();
       setPage(j.page); setD(j);
       // the institution choices change with the words typed (the counts differ); a choice that no longer exists goes back to 'All'
-      if (!j.institutions.some((x) => x.name === i2)) setInst('');
+      if (i2 && !j.institutions.some((x) => x.name === i2)) { setInst(''); setInstq(''); }   // the chosen institution has no funds for these words any more: back to All (box cleared too)
       setMsg(j.total ? `${j.total.toLocaleString('en-IN')} fund${j.total === 1 ? '' : 's'} · page ${j.page} of ${j.pages.toLocaleString('en-IN')}` + (dir2 || reg2 ? ` · out of ${j.all_total.toLocaleString('en-IN')} in the source (untick the boxes to see every plan)` : '')
         : 'No funds match. Try fewer words, another institution, or untick the plan boxes.');
     } catch (e) { if (my === seq.current) setMsg('The fund list could not be loaded: ' + e.message); }
@@ -41,10 +43,24 @@ export default function FundFinder({ open, onClose }) {
   // typing in the search box waits 300 ms after the last key, so not every key press calls the server
   const typed = (v) => { setQ(v); clearTimeout(timer.current); timer.current = setTimeout(() => go(1, { q: v }), 300); };
 
-  // the institution drop-down, shortened by what is typed above it (the chosen one always stays)
+  // THE INSTITUTION BOX (V72: one box instead of a filter box plus a drop-down).
+  //  - blank = All institutions;
+  //  - typing narrows the list under the box; click a line (or arrow keys + Enter) to pick one;
+  //  - after a pick the box shows the institution's name and the fund list is filtered to it; editing the text again lets go of the pick
+  //    (All institutions) until another one is picked.
   const all = d ? d.institutions : [], qq = instq.trim().toLowerCase();
-  const shown = all.filter((i) => !qq || i.name.toLowerCase().includes(qq) || i.name === inst);
-  const instValue = shown.some((i) => i.name === inst) ? inst : '';
+  const shown = inst ? all : all.filter((i) => !qq || i.name.toLowerCase().includes(qq));   // when a pick is showing, the whole list is offered again
+  const pick = (name) => { setInst(name); setInstq(name); setInstOpen(false); go(1, { inst: name }); };
+  const instTyped = (v) => {
+    setInstq(v); setInstOpen(true); setHi(0);
+    if (inst) { setInst(''); go(1, { inst: '' }); }          // editing a picked name releases the pick
+  };
+  const instKey = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setInstOpen(true); setHi((h) => Math.min(shown.length - 1, h + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
+    else if (e.key === 'Enter') { if (instOpen && shown[hi]) { e.preventDefault(); pick(shown[hi].name); } }
+    else if (e.key === 'Escape') { if (instOpen) { e.stopPropagation(); setInstOpen(false); } }
+  };
 
   const pager = () => {
     if (!d || d.pages <= 1) return null;
@@ -67,11 +83,21 @@ export default function FundFinder({ open, onClose }) {
         The institution is worked out from how each fund name starts.</p>
       <div className="card">
         <div className="row">
-          <label>Institution<input id="fd_instq" placeholder="Type to shorten the list" autoComplete="off" style={{ marginBottom: 4 }} value={instq} onChange={(e) => setInstq(e.target.value)} />
-            <select id="fd_inst" value={instValue} onChange={(e) => { setInst(e.target.value); go(1, { inst: e.target.value }); }}>
-              <option value="">All institutions</option>
-              {shown.map((i) => <option key={i.name} value={i.name}>{i.name} ({i.count})</option>)}</select>
-            <span className="muted" id="fd_instn" style={{ fontSize: 11 }}>{/* V71: this note is about narrowing the list, so it goes away once an institution has been picked */}{qq && !instValue ? `${shown.length} of ${all.length} institutions match` : ''}</span></label>
+          <label style={{ position: 'relative' }}>Institution
+            <input id="fd_inst" placeholder="All institutions (type to search)" autoComplete="off" role="combobox" aria-expanded={instOpen} aria-controls="fd_instlist"
+              value={instq} onChange={(e) => instTyped(e.target.value)} onFocus={() => setInstOpen(true)} onBlur={() => setInstOpen(false)} onKeyDown={instKey} />
+            {instOpen && (
+              // onMouseDown + preventDefault: the click must land before the box loses focus (which would close the list first)
+              <div id="fd_instlist" role="listbox" style={{ position: 'absolute', left: 0, top: '100%', zIndex: 20, minWidth: '100%', maxHeight: 260, overflowY: 'auto',
+                background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 6px 18px rgba(0,0,0,.25)' }}>
+                {shown.length === 0 && <div className="muted" style={{ padding: '8px 10px', fontSize: 13 }}>No institution matches</div>}
+                {shown.map((i, n) => (
+                  <div key={i.name} className="fd-inst-item" role="option" aria-selected={i.name === inst} data-name={i.name}
+                    onMouseDown={(e) => { e.preventDefault(); pick(i.name); }} onMouseEnter={() => setHi(n)}
+                    style={{ padding: '7px 10px', cursor: 'pointer', whiteSpace: 'nowrap', fontSize: 14, color: 'var(--text)', background: n === hi ? 'var(--btn)' : 'transparent', fontWeight: i.name === inst ? 600 : 400 }}>
+                    {i.name} ({i.count})</div>))}
+              </div>)}
+            <span className="muted" id="fd_instn" style={{ fontSize: 11, display: 'block' }}>{qq && !inst ? `${shown.length} of ${all.length} institutions match` : ''}</span></label>
           <label style={{ flex: '1 1 220px' }}>Search words in the name<input id="fd_q" placeholder="e.g. flexi cap" style={{ width: '100%', boxSizing: 'border-box' }} value={q} onChange={(e) => typed(e.target.value)} /></label>
           <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
             <input id="fd_direct" type="checkbox" checked={direct} onChange={(e) => { setDirect(e.target.checked); go(1, { direct: e.target.checked }); }} style={{ display: 'inline', margin: 0 }} /> Direct plans, Growth option only</label>
