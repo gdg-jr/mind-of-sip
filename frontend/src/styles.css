@@ -78,6 +78,9 @@
   tr.panel .row { gap: 12px; }
   /* Coloured buttons: blue = main actions, yellow = stop / pause, red = remove, orange = switch, green = resume. */
   button.b-blue { background: #185FA5; border-color: #185FA5; color: #fff; }
+  /* Add SIP / Add Lumpsum: dark purple, so they stand apart from the other buttons. Greyed out (the shared :disabled style) while the fund name is not a real fund. */
+  button.b-purple { background: #5b2a86; border-color: #5b2a86; color: #fff; }
+  button.b-purple:hover:not(:disabled) { background: #6d37a0; border-color: #6d37a0; }
   button.b-yellow { background: #f2c200; border-color: #f2c200; color: #191919; }
   button.b-red { background: #d63638; border-color: #d63638; color: #fff; }
   button.b-orange { background: #f47230; border-color: #f47230; color: #191919; }
