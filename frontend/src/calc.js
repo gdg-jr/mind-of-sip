@@ -1,5 +1,5 @@
 // Pure helpers for the calculation results (no React): the View rules, row order, the wording of statuses and the Heads-up alerts.
-// They follow the classic page (app/static/index.html) line by line so both pages say the same thing.
+// They follow the old classic page (retired in V69) (app/static/index.html) line by line so both pages say the same thing.
 import { inr, fmtDay } from './format.js';
 import { todayStr } from './entries.js';
 

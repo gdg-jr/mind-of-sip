@@ -1,5 +1,5 @@
-// The SIP list ("entries") and the rules about it, ported from the classic page (app/static/index.html). Plain functions, no React here,
-// so the same rules can be tested on their own. The list is saved in this browser under the SAME keys as the classic page
+// The SIP list ("entries") and the rules about it, ported from the old classic page (retired in V69) (app/static/index.html). Plain functions, no React here,
+// so the same rules can be tested on their own. The list is saved in this browser under the SAME keys as the old classic page (retired in V69)
 // ('sip-entries'), so a list made on one page shows on the other.
 //
 // An entry: {id, kind: 'sip' | 'lumpsum', fund_name, start_year, start_month, day_of_month, amount, end_date,
@@ -65,7 +65,7 @@ export function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list
 // They work on a deep copy, so React always sees a new list and the old one is never touched.
 const copy = (list) => JSON.parse(JSON.stringify(list));
 
-// Add SIP: the classic page adds the row as typed (the server checks it when you Calculate)
+// Add SIP: the old classic page (retired in V69) adds the row as typed (the server checks it when you Calculate)
 export function addSip(list, f) {
   const l = copy(list);
   l.push({ id: newId(), kind: 'sip', redemptions: [], pauses: [], switched_from: null,

@@ -5,9 +5,9 @@ import { isSwitchIn, isLump, lumpDate, nameOf, isStopped, livePause, pausedTip, 
   undoStop, removePause, removeEntry, removeRedemption, removeGroup, sorted } from '../entries.js';
 
 // Card 2, "SIPs to calculate": the list, the Actions menu of each row and the three Remove all buttons.
-// The rows are always shown sorted (active SIPs first, then by fund name), as on the classic page.
+// The rows are always shown sorted (active SIPs first, then by fund name), as on the old classic page (retired in V69).
 // 'panel' = {id, mode} of the row whose Edit / Stop / Pause / Resume / Redeem / Switch panel is open; 'menu' = the open Actions menu.
-// 'change(list)' stores a changed list AND refreshes the results if there are any (the classic page's afterChange); 'clear(list)' stores the
+// 'change(list)' stores a changed list AND refreshes the results if there are any (the old classic page (retired in V69)'s afterChange); 'clear(list)' stores the
 // list and clears the results (used by the Remove all buttons). 'controls' = the Calculate / Refresh / Auto refresh buttons shown before the
 // status line; 'next' = the "Next refresh around ..." note; 'hasResults' = results are on screen.
 export default function SipList({ entries, change, clear, status, say, panel, setPanel, controls, next, hasResults, openFinder }) {
@@ -59,7 +59,7 @@ export default function SipList({ entries, change, clear, status, say, panel, se
     change(removeEntry(entries, id).list); if (panel && panel.id === id) setPanel(null);
   };
 
-  // Remove all / active / dormant, with the same confirmation text as the classic page
+  // Remove all / active / dormant, with the same confirmation text as the old classic page (retired in V69)
   const askGroup = (which) => {
     const hit = entries.filter(groupPick[which]);
     if (!hit.length) { say(which === 'all' ? 'The list is already empty.' : 'No ' + which + ' lines to remove.'); return; }

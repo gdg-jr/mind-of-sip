@@ -18,7 +18,7 @@ export default function HolidaysWindow({ onClose }) {
     return () => ctl.abort();
   }, [year]);
 
-  // the Year drop-down sits in the window title, as on the classic page
+  // the Year drop-down sits in the window title, as on the old classic page (retired in V69)
   let title = 'Market holidays';
   if (d) {
     const years = d.years.includes(d.year) ? d.years : [...d.years, d.year].sort();

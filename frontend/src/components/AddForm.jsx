@@ -10,7 +10,7 @@ export const MonthOptions = () => MONTHS.map((m, i) => <option key={m} value={i 
 const knownFunds = new Set();
 
 // Card 1, "Add SIPs": the form and the Add SIP / Add Lumpsum buttons. The fields are kept as text, as typed.
-// Same defaults as the classic page. 'entries' is the list, 'setEntries' replaces it, 'say' shows a message under the list.
+// Same defaults as the old classic page (retired in V69). 'entries' is the list, 'setEntries' replaces it, 'say' shows a message under the list.
 // The Fund name box has the suggestions drop-down (NameInput); 'Find fund name' opens the full finder page and fills the box with the chosen fund.
 export default function AddForm({ entries, setEntries, say, openFinder, children }) {
   // The start date is today's date (your computer's date when the page opens), so it is always the day you are logging in on.

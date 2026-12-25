@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fixView, fullOrder } from './calc.js';
 
 // Everything about the calculation on the page: the answer from the server ('data'), the Calculate / Refresh / Auto refresh logic,
-// which tab and View are showing, and the row order. It mirrors calculate(), clearResults(), setAuto() and showTab() of the classic page.
+// which tab and View are showing, and the row order. It mirrors calculate(), clearResults(), setAuto() and showTab() of the old classic page (retired in V69).
 // 'entriesRef' always points at the newest SIP list, so a timer or a queued refresh never uses an old list.
-// The same browser keys as the classic page: 'sip-calc' (results were on screen), 'sip-order' (row order), 'sip-tab' (the tab).
+// The same browser keys as the old classic page (retired in V69): 'sip-calc' (results were on screen), 'sip-order' (row order), 'sip-tab' (the tab).
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* not kept */ } },

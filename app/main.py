@@ -19,8 +19,8 @@ from . import auth, calc, report
 
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
-# Version shown in the page header and on the login page. Change it here AND in index.html (id="verLabel") when you release.
-VERSION = "V68"
+# Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
+VERSION = "V69"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -148,23 +148,22 @@ def health():
     return {"ok": True}
 
 
-# The page itself. Since V64 the main page ("/") is the React build from the frontend/ folder (built files in app/static/react; run
+# The page itself. The one and only front end is the React build from the frontend/ folder (built files in app/static/react; run
 # `npx vite build` in frontend/ to rebuild). Everything else is loaded by JavaScript from the /api/... URLs below.
-# If the React build is missing (nobody ran the build), "/" falls back to the classic page so the app never shows a blank screen.
+# Since V69 there is no second "classic" page. If the build is missing, say so plainly instead of showing a blank screen.
 @app.get("/")
 def index():
     f = STATIC / "react" / "index.html"
     if not f.exists():
-        f = STATIC / "index.html"
+        raise HTTPException(503, "The page files are missing (app/static/react). Run the build in the frontend folder: npx vite build.")
     # never let the browser keep an old copy of the page: after an update it must load the new one
     return FileResponse(f, headers={"Cache-Control": "no-store"})
 
 
-# The classic page (plain HTML + JavaScript, no build step). Kept as a safety net next to the React page: same features, same saved list
-# in the browser, same /api/... calls. Open it at /classic if something on the main page misbehaves.
+# "/classic" (the old plain-HTML page) was removed in V69. Old bookmarks still work: they go to the main page.
 @app.get("/classic")
-def classic_page():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+def classic_moved():
+    return RedirectResponse("/", status_code=307)
 
 
 # "/next" was the address of the React preview before V64. Old bookmarks still work: they go to the main page.

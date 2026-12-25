@@ -1,7 +1,7 @@
 import Modal from './Modal.jsx';
 
-// GUIDE window: the same help text as the classic page, as plain JSX. Edit the wording here when a feature changes
-// (while both pages exist, the classic page's Guide in app/static/index.html needs the same edit).
+// GUIDE window: the same help text as the old classic page (retired in V69), as plain JSX. Edit the wording here when a feature changes
+
 export default function GuideWindow({ onClose }) {
   return (
     <Modal id="guidemodal" label="Guide" maxWidth={820} maxHeight="90vh" title="Guide: how to use Mind of SIP" onClose={onClose}>

@@ -1,4 +1,4 @@
-// The Projection arithmetic, ported unchanged from projCalc / projNeeded in the classic page. Pure functions: no screen code in here.
+// The Projection arithmetic, ported unchanged from projCalc / projNeeded in the old classic page (retired in V69). Pure functions: no screen code in here.
 
 // Year-by-year values. The monthly SIP is paid at the start of each month, the yearly return is compounded monthly,
 // and the SIP is raised by 'step' % once a year. Returns [{year, invested, value}] starting with year 0.

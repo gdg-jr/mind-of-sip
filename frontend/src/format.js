@@ -1,4 +1,4 @@
-// Small formatting helpers shared by the windows (the same rules as the classic page's inr / fmtDay).
+// Small formatting helpers shared by the windows (the same rules as the old classic page (retired in V69)'s inr / fmtDay).
 
 // Rupees with Indian digit grouping and no decimals: 1234567 -> "₹12,34,567"
 export const inr = (n) => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });

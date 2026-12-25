@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V68. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V69. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -169,7 +169,7 @@ If a SIP installment (or a one-time buy) falls on a weekend or a market holiday,
 ## Layout
 - app/calc.py: NAV lookup, backfill, XIRR
 - app/main.py: FastAPI routes (/, /api/calculate, /api/upload, /api/template)
-- app/static/index.html: the single page UI
+- frontend/ (React + Vite source; built files in app/static/react): the single page UI
 - app/static/vendor/: bundled Chart.js
 
 ## Results View and exports (V32)
@@ -413,3 +413,11 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - **Add SIP and Add Lumpsum stay off** until the Fund name is exactly a fund in the list (capital letters and extra spaces do not matter). New endpoint `/api/fundcheck?name=` (`calc.fund_exists`); the page waits 250 ms after typing, remembers confirmed names, and shows a short note when a name matches nothing. Lines already saved in the browser keep working.
 - **Add SIP / Add Lumpsum** are dark purple (`.b-purple`).
 - Tests: `ui63.py` (both pages). The test server has a test-only `ANYFUND=1` switch so older tests can type made-up names; ui63 runs without it. ui48/51/53 were adjusted for the new defaults.
+
+## V69: the classic page is gone
+
+- There is now ONE front end: the React page (source in `frontend/`, built files in `app/static/react`, committed so no Node.js is needed to run the app).
+- Removed: `app/static/index.html` (the classic plain-HTML page), `app/static/vendor/` (its copy of Chart.js; the React build bundles its own), the "Classic page" link in the header, and the "falls back to the classic page" rule. If `app/static/react` is missing, `/` now says so (HTTP 503) instead of showing another page.
+- `/classic` and `/next` still exist only as redirects to `/`, so old bookmarks keep working.
+- Earlier README sections that talk about "the classic page" describe how the project got here; the React page is now the reference.
+- Rule for new features from now on: change `frontend/src`, run `cd frontend && npx vite build`, and commit the rebuilt `app/static/react`.
