@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { inr, sgn, cls } from '../format.js';
+import { todayStr } from '../entries.js';
 import { stat, typeLabel, PERF_COLS, inOrder } from '../calc.js';
 
 // Small table pieces shared by the Results tab. Wide tables scroll sideways inside their own box (.tw), never the whole page.
@@ -68,15 +70,72 @@ export function RowTable({ rows, order, setOrder, dragRef }) {
   </>;
 }
 
-// A table of transactions (buys, redemptions, switches)
-export function TxTable({ recs }) {
-  return <Tw><table><thead><tr><th>Date</th><th>#</th><th>Fund</th><th>Type</th><th>From / to fund</th><th>NAV date used</th><th>Amount</th><th>NAV</th><th>Units</th></tr></thead><tbody>
-    {recs.map((r, i) => <tr key={i}>
-      <td>{r.date}{r.scheduled && <> <span className="muted" title="Due on a weekend or holiday, so it happened on the next working day">(due {r.scheduled})</span></>}</td>
-      <td>{r.row}</td><td style={{ textAlign: 'left' }}>{r.fund}</td><td>{r.lump && r.type === 'buy' ? 'Lumpsum' : (typeLabel[r.type] || r.type)}</td>
-      <td style={{ textAlign: 'left' }}>{r.peer_fund ? r.peer_fund + ' (#' + r.peer_row + ')' : ''}</td>
-      <td>{r.nav_date}</td><td>{inr(r.amount)}</td><td>{r.nav}</td><td>{r.units}</td></tr>)}
-  </tbody></table></Tw>;
+// ---- The Transactions table: buys, redemptions and switches, 15 / 30 / 50 rows per page, with an Edit date button on every row ----
+const PAGE_SIZES = [15, 30, 50];
+const SIZE_KEY = 'sip-txsize';                      // the rows-per-page choice is remembered in this browser
+const savedSize = () => { try { const n = +localStorage.getItem(SIZE_KEY); return PAGE_SIZES.includes(n) ? n : 15; } catch (e) { return 15; } };
+// the same transaction, found again after the results are recalculated, tells which row is being edited
+const recKey = (r) => [r.entry_id, r.type, r.date, r.scheduled || '', r.units].join('|');
+const TX_NOTE = {
+  buy: 'Only this one instalment is bought on the new day. Your SIP line itself does not change.',
+  lump: 'This is the date of the lumpsum investment.',
+  switch: 'A switch has two sides: the redemption and the switch-in both move to the new date.',
+  redeem: 'This is the date of the redemption.',
+};
+
+// Rows per page + Previous / Next, shown above and below the table (only when there is more than the smallest page)
+function PageBar({ n, size, setSize, page, setPage, pages, id }) {
+  const from = n ? (page - 1) * size + 1 : 0, to = Math.min(n, page * size);
+  return <div className="bar" style={{ margin: '4px 0', gap: 8 }} id={id}>
+    <span className="muted">Rows per page</span>
+    <select id={id + '_size'} value={size} onChange={(e) => { const v = +e.target.value; setSize(v); setPage(1); try { localStorage.setItem(SIZE_KEY, String(v)); } catch (x) {} }}>
+      {PAGE_SIZES.map((v) => <option key={v} value={v}>{v}</option>)}
+    </select>
+    <span className="muted" id={id + '_info'}>Showing {from}–{to} of {n}</span>
+    <button id={id + '_prev'} disabled={page <= 1} onClick={() => setPage(page - 1)}>‹ Previous</button>
+    <span className="muted">Page {page} of {pages}</span>
+    <button id={id + '_next'} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next ›</button>
+  </div>;
+}
+
+// 'onDate(rec, newDate)' changes the date and returns an error text, or null when it worked
+export function TxTable({ recs, onDate }) {
+  const [size, setSize] = useState(savedSize), [page, setPage] = useState(1), [editing, setEditing] = useState(null), [val, setVal] = useState(''), [err, setErr] = useState('');
+  const pages = Math.max(1, Math.ceil(recs.length / size)), cur = Math.min(page, pages);   // stay on a page that exists after the list shrinks
+  const shown = recs.slice((cur - 1) * size, cur * size);
+  const bar = recs.length > PAGE_SIZES[0];
+  const open = (r) => { setEditing(recKey(r)); setVal(r.date); setErr(''); };
+  const save = (r) => { const e = onDate(r, val); if (e) setErr(e); else setEditing(null); };
+  const kind = (r) => (r.type === 'buy' && !r.lump ? 'buy' : r.type === 'buy' ? 'lump' : r.type === 'redeem' ? 'redeem' : 'switch');
+  return <>
+    {bar && <PageBar id="txbar" n={recs.length} size={size} setSize={setSize} page={cur} setPage={setPage} pages={pages} />}
+    <Tw><table id="txtable"><thead><tr><th>Date</th><th>#</th><th>Fund</th><th>Type</th><th>From / to fund</th><th>NAV date used</th><th>Amount</th><th>NAV</th><th>Units</th><th></th></tr></thead><tbody>
+      {shown.flatMap((r) => {
+        const k = recKey(r), isEd = editing === k;
+        const row = <tr key={k + (r.row || '')}>
+          <td>{r.date}{r.scheduled && (r.moved
+            ? <> <span className="muted" title="You changed this instalment's date. Edit date puts it back.">(moved from {r.scheduled})</span></>
+            : <> <span className="muted" title="Due on a weekend or holiday, so it happened on the next working day">(due {r.scheduled})</span></>)}</td>
+          <td>{r.row}</td><td style={{ textAlign: 'left' }}>{r.fund}</td><td>{r.lump && r.type === 'buy' ? 'Lumpsum' : (typeLabel[r.type] || r.type)}</td>
+          <td style={{ textAlign: 'left' }}>{r.peer_fund ? r.peer_fund + ' (#' + r.peer_row + ')' : ''}</td>
+          <td>{r.nav_date}</td><td>{inr(r.amount)}</td><td>{r.nav}</td><td>{r.units}</td>
+          <td><button className="txedit" onClick={() => (isEd ? setEditing(null) : open(r))} title="Change the date of this transaction">Edit date</button></td></tr>;
+        if (!isEd) return [row];
+        return [row, <tr key={k + 'ed'} className="panel"><td colSpan={10}>
+          <div className="row">
+            <label>New date<input id="tx_date" type="date" max={todayStr()} value={val} onChange={(e) => setVal(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') save(r); if (e.key === 'Escape') setEditing(null); }} /></label>
+            <button className="b-blue" id="tx_save" onClick={() => save(r)}>Save date</button>
+            {r.moved && <button id="tx_reset" onClick={() => { const e = onDate(r, r.scheduled); if (e) setErr(e); else setEditing(null); }}
+              title="Buy on the day the schedule gives">Back to scheduled date ({r.scheduled})</button>}
+            <button id="tx_cancel" onClick={() => setEditing(null)}>Cancel</button>
+          </div>
+          <p className="muted" style={{ margin: '6px 0 0' }}>{TX_NOTE[kind(r)]}{err && <> <span className="neg" id="tx_err">{err}</span></>}</p>
+        </td></tr>];
+      })}
+    </tbody></table></Tw>
+    {bar && pages > 1 && <PageBar id="txbar2" n={recs.length} size={size} setSize={setSize} page={cur} setPage={setPage} pages={pages} />}
+  </>;
 }
 
 // One Performance cell: gain and % for a period (1 day ... 1 year); 'nav' also shows the fund's own NAV move

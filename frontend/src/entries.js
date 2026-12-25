@@ -112,6 +112,8 @@ export function applyEdit(list, id, v) {
     if (!(d >= 1 && d <= 31)) return { error: 'The day of the month must be between 1 and 31.' };
     if (!(a > 0)) return { error: 'Enter an amount above zero.' };
     if (e.end_date && e.end_date < `${y}-${pad2(m)}-01`) return { error: `The new start is after this SIP's end date (${e.end_date}). Remove the stop first with the ✕ under the row.` };
+    // one-off instalment date changes are keyed by the dates the OLD schedule gave: they no longer match a new start or day, so they go
+    if (e.moves && (y !== +e.start_year || m !== +e.start_month || d !== +e.day_of_month)) delete e.moves;
     Object.assign(e, { fund_name: name, start_year: y, start_month: m, day_of_month: d, amount: a });
   }
   return { list: l };
@@ -177,5 +179,40 @@ export function removeRedemption(list, id, k) {
 export function removeGroup(list, which) {
   let l = copy(list);
   list.filter(groupPick[which]).forEach((e) => { l = dropEntry(l, e.id); });
+  return { list: l };
+}
+
+// ---- Change the date of ONE transaction (the Edit date button in the Transactions table) ----
+// 'rec' is a transaction record from the results: { type, lump, date, scheduled, entry_id, peer_id }. What the date change means depends on the type:
+//   SIP instalment ... only that instalment is bought on another day; the SIP line itself is unchanged (stored in entry.moves, keyed by the
+//                      date the schedule gave, i.e. rec.scheduled when the date was shifted for a weekend / holiday, else rec.date)
+//   Lumpsum ........... the date of the investment (the line's start date)
+//   Switch (in / out) . the date of the switch: the redemption in the source fund and the switch-in row move together
+//   Redeem ............ the date of that redemption
+export function setTxDate(list, rec, date) {
+  if (!date) return { error: 'Pick a date.' };
+  if (date < '1990-01-01') return { error: 'Enter a date after 1990.' };
+  if (date > todayStr()) return { error: 'That date is in the future. A transaction must already have happened.' };
+  const l = copy(list), e = byId(l, rec.entry_id);
+  if (!e) return { error: 'That SIP line is no longer in your list.' };
+  const sortReds = (x) => x.redemptions.sort((p, q) => p.date.localeCompare(q.date));
+  if (rec.type === 'buy' && !rec.lump) {
+    const key = rec.scheduled || rec.date;
+    e.moves = e.moves || {};
+    if (date === key) delete e.moves[key]; else e.moves[key] = date;      // back on the scheduled day = no change at all
+    return { list: l };
+  }
+  const setStart = (x) => { const [y, m, d] = date.split('-').map(Number); Object.assign(x, { start_year: y, start_month: m, day_of_month: d }); };
+  if (rec.type === 'buy') { setStart(e); return { list: l }; }                               // a plain Lumpsum
+  if (rec.type === 'switch_in' || rec.type === 'switch_out') {
+    const target = rec.type === 'switch_in' ? e : byId(l, rec.peer_id), src = target && byId(l, target.switched_from);
+    const red = src && src.redemptions.find((r) => r.switch_to === target.id);
+    if (!red) return { error: 'Could not find the other side of this switch.' };
+    setStart(target); red.date = date; sortReds(src);
+    return { list: l };
+  }
+  const red = e.redemptions.find((r) => r.date === rec.date && !r.switch_to);                 // a plain redemption
+  if (!red) return { error: 'Could not find that redemption.' };
+  red.date = date; sortReds(e);
   return { list: l };
 }

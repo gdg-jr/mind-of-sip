@@ -42,6 +42,13 @@ export default function App() {
     if (!calc.data) return;
     if (list.length) calc.calculate(true, list); else calc.clearResults();
   };
+  // Edit date on one transaction (Results tab): the list changes, the results refresh. Returns an error text, or null when it worked.
+  const txDate = (rec, date) => {
+    const r = store.setTxDate(entriesRef.current, rec, date);
+    if (r.error) return r.error;
+    change(r.list); setStatus('Date changed. Updating the results…');
+    return null;
+  };
   // Remove all...: the list changes and the results and charts are cleared too
   const clear = (list) => { list = store.sorted(list); setEntries(list); entriesRef.current = list; calc.clearResults(); };
   // on load: if results were on screen before the reload, bring them back
@@ -169,7 +176,7 @@ export default function App() {
           <button key={k} id={'tab_' + k} role="tab" className={calc.tab === k ? 'primary' : ''} aria-selected={calc.tab === k} onClick={() => calc.setTab(k)}>{label}</button>)}
       </div>
       <div id="results" style={{ display: calc.data && calc.tab === 'results' ? '' : 'none' }}>
-        {calc.data && <Results data={calc.data} view={calc.view} setView={calc.setView} perfOpen={calc.perfOpen} setPerfOpen={calc.setPerfOpen} order={calc.order} setOrder={calc.setOrder} />}</div>
+        {calc.data && <Results data={calc.data} view={calc.view} setView={calc.setView} perfOpen={calc.perfOpen} setPerfOpen={calc.setPerfOpen} order={calc.order} setOrder={calc.setOrder} onTxDate={txDate} />}</div>
       <div id="charts" style={{ display: calc.data && calc.tab === 'charts' ? '' : 'none' }}>
         {calc.data && <ChartsTab data={calc.data} level={level} active={calc.tab === 'charts'} />}</div>
       <div id="sipinfo" style={{ display: calc.data && calc.tab === 'info' ? '' : 'none' }}>
