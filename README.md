@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V72. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V73. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -437,3 +437,14 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - The institution filter box and the drop-down under it are now ONE box (`#fd_inst` in `FundFinder.jsx`). Blank = all institutions. Click or type in it to see the institutions (with their fund counts), narrowed by what you type; click a line, or use the arrow keys and Enter, to pick one. Escape closes the list.
 - After a pick the box shows the institution's name and the fund list is filtered to it. Editing the text lets go of the pick (all institutions) until you pick again; clearing the box also means all institutions.
 - Test: `ui66.py`. Old comparison tests that opened `/classic` (ui53, ui54, ui56, ui57) were retired, since `/classic` now just redirects to the main page and they would only compare the page with itself.
+
+## V73: Tax tab (capital-gains estimate)
+
+A new **Tax** tab next to Results / Charts / SIP Info. It is an ESTIMATE for a resident individual, not tax advice. It covers all funds together (the yearly exemption is per person, not per fund) and has two views: gains already **realised** per financial year, and **"If you sold everything today"**.
+
+- **Code:** `app/tax.py` (all the arithmetic), `POST /api/tax` in `app/main.py` (runs the normal calculation, then `tax.compute`), `frontend/src/components/TaxTab.jsx` (screen and settings). `calc._load_navs` now also keeps each fund's MFApi `scheme_category` in `calc.CATEGORY`.
+- **Method:** (1) each fund's purchases and sales (a switch-out is a sale) are matched first-in-first-out into "pieces"; (2) each piece gets a class (equity / specified debt / other) and a term, so a bucket: `eq_st`, `eq_lt`, `slab_st`, `oth_lt`; (3) per financial year (April to March) losses are set off, losses carried from earlier years are used, the equity long-term exemption is applied once across all funds, and the tax is added up; (4) units still held are treated as sold today for the second view, stacked on this year's realised gains, so "extra tax" is a real difference.
+- **Rules used (FY 2026-27, unchanged by Budget 2026 and the Income-tax Act 2025):** equity funds: up to 12 months 20% (15% for sales before 23 Jul 2024), longer 12.5% above Rs 1.25 lakh a year (10% above Rs 1 lakh before FY 2024-25); units bought on or before 31 Jan 2018 use the higher of cost and the 31 Jan 2018 NAV, capped at the sale value. Debt funds bought on or after 1 Apr 2023: slab rate always. Other non-equity (and older debt units): slab up to 24 months, 12.5% after. Short-term losses offset any gain, long-term losses only long-term gains; leftovers carry to the next year within the data.
+- **Fund class** comes from the MFApi category (`tax.classify`): equity schemes, arbitrage, equity savings, aggressive hybrid, balanced advantage and index funds count as equity; debt schemes and conservative hybrid as specified debt; anything else (gold, overseas, unknown) as other. Every fund has a drop-down on the tab to change its class; the choice, the slab % and the cess tick are kept in the browser (`sip-tax`).
+- **Left out:** surcharge, exit load, IDCW payouts, STT/stamp duty, the old indexation rules for debt units sold before 23 Jul 2024, ELSS lock-in, income from outside the list. The exemption is used on the earlier gains first. These are listed on the tab under "How this is worked out".
+- **Tests:** `test_tax.py` (the engine against hand-worked cases) and `ui67.py` (the tab). Rule changes: edit the constants at the top of `app/tax.py` and the text on the tab.

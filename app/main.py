@@ -14,13 +14,15 @@ from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook, load_workbook
 from pydantic import BaseModel
 
-# Our own modules: auth = password gate, calc = all the SIP maths and NAV downloads, report = Excel/PDF builders.
-from . import auth, calc, report
+import httpx
+
+# Our own modules: auth = password gate, calc = all the SIP maths and NAV downloads, report = Excel/PDF builders, tax = the Tax tab's estimate.
+from . import auth, calc, report, tax
 
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V72"
+VERSION = "V73"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -208,6 +210,24 @@ def fund_check(name: str = ""):
 @app.post("/api/calculate")
 def calculate(entries: list[Entry]):
     return calc.run([e.model_dump() for e in entries])
+
+
+# ---- Tax estimate (the Tax tab) ----
+# Runs the normal calculation (NAVs are cached, so this is quick), then app/tax.py works out gains and tax: FIFO matching, short / long term,
+# yearly netting and exemption, and the "if sold today" view. slab = your income-tax slab in %, cess = add the 4% cess,
+# overrides = {scheme code: "equity" | "specified" | "other"} to change a fund's tax class. It is an estimate, not tax advice.
+class TaxRequest(BaseModel):
+    entries: list[Entry]
+    slab: float = 30.0
+    cess: bool = True
+    overrides: dict[str, str] = {}
+
+
+@app.post("/api/tax")
+def tax_estimate(req: TaxRequest):
+    out = calc.run([e.model_dump() for e in req.entries])
+    client = httpx.Client(timeout=30)
+    return tax.compute(out["funds"], lambda code: calc.load_navs(client, code)[0], req.slab, req.cess, req.overrides)
 
 
 # Turn an Excel date cell (or text) into 'YYYY-MM-DD', or None if blank.
