@@ -88,8 +88,10 @@ export default function ProjectionWindow({ onClose, current, level }) {
           {p.infl > 0 && tile("Value in today's money", inr(end.value / infl))}
         </div>
         <div style={{ position: 'relative', height: 240 }}><canvas id="pj_chart" ref={canvas} /></div>
+        {/* The year table keeps its own scroll box (240 px high). 'pjtab' (styles.css) lets it shrink to the screen width, so
+            Put in / Value / Gain are all visible on a phone without sideways scrolling. */}
         <div className="tw" style={{ maxHeight: 240, overflow: 'auto', marginTop: 8 }}>
-          <table className="res">
+          <table className="res pjtab">
             <thead><tr><th>Year</th><th>Put in</th><th>Value</th><th>Gain</th></tr></thead>
             <tbody>{rows.slice(1).map((r) => (
               <tr key={r.year}><td>{r.year}</td><td>{inr(r.invested)}</td><td>{inr(r.value)}</td><td>{inr(r.value - r.invested)}</td></tr>

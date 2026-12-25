@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V69. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V70. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -421,3 +421,9 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - `/classic` and `/next` still exist only as redirects to `/`, so old bookmarks keep working.
 - Earlier README sections that talk about "the classic page" describe how the project got here; the React page is now the reference.
 - Rule for new features from now on: change `frontend/src`, run `cd frontend && npx vite build`, and commit the rebuilt `app/static/react`.
+
+## V70: pop-up windows and the Projection table on a phone
+
+- **Windows behind the browser bars:** Edge on Android floats its address bar and bottom bar OVER the page (Chrome shrinks the page instead), so the title / Close button of the Projection, Guide, Market holidays and Recalc windows ended up behind the top bar and their end behind the bottom bar. On a phone (width up to 700 px) the windows now keep a gap (`--bar-gap`, 76 px) above and below, and their height limit is the smaller of their own limit and the room between the gaps (`.modalcard` in `styles.css`, set up in `Modal.jsx`). On a computer the gap is 0, so nothing changes there.
+- **Projection year table:** it keeps its own 240 px scroll box (as before) but now shrinks to the screen width (`.pjtab`), because the general "tables are at least 620 px wide" rule pushed the Value and Gain columns off the right edge on a phone.
+- Tests: `ui64.py` (table fits at 360 / 390 px and desktop), `ui65.py` (windows stay between the bars).

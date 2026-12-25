@@ -12,8 +12,11 @@ export default function Modal({ id, label, title, titleId, maxWidth, maxHeight, 
 
   return (
     <div id={id} style={{ display: 'flex' }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="card" role="dialog" aria-label={label}
-        style={{ background: 'var(--surface)', boxShadow: '0 10px 30px rgba(0,0,0,.35)', maxWidth, width: 'calc(100% - 24px)', maxHeight, overflow: 'auto', margin: 0 }}>
+      {/* 'modalcard' + the --mh variable: the height limit is the smaller of this window's own limit and the room left between the
+          browser's top and bottom bars (see --bar-gap in styles.css). Edge on a phone floats its bars OVER the page, so a plain 90vh put the
+          title and Close button behind the address bar and the end of the window behind the bottom bar. */}
+      <div className="card modalcard" role="dialog" aria-label={label}
+        style={{ background: 'var(--surface)', boxShadow: '0 10px 30px rgba(0,0,0,.35)', maxWidth, width: 'calc(100% - 24px)', '--mh': maxHeight || '90vh', overflow: 'auto', margin: 0 }}>
         <div className="bar" style={{ justifyContent: 'space-between', alignItems: 'baseline', marginTop: 0 }}>
           <h2 style={{ margin: 0 }} id={titleId}>{title}</h2>
           <button className="primary" onClick={onClose}>Close</button>
