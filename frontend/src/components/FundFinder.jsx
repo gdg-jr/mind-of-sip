@@ -71,7 +71,7 @@ export default function FundFinder({ open, onClose }) {
             <select id="fd_inst" value={instValue} onChange={(e) => { setInst(e.target.value); go(1, { inst: e.target.value }); }}>
               <option value="">All institutions</option>
               {shown.map((i) => <option key={i.name} value={i.name}>{i.name} ({i.count})</option>)}</select>
-            <span className="muted" id="fd_instn" style={{ fontSize: 11 }}>{qq ? `${shown.length} of ${all.length} institutions match` : ''}</span></label>
+            <span className="muted" id="fd_instn" style={{ fontSize: 11 }}>{/* V71: this note is about narrowing the list, so it goes away once an institution has been picked */}{qq && !instValue ? `${shown.length} of ${all.length} institutions match` : ''}</span></label>
           <label style={{ flex: '1 1 220px' }}>Search words in the name<input id="fd_q" placeholder="e.g. flexi cap" style={{ width: '100%', boxSizing: 'border-box' }} value={q} onChange={(e) => typed(e.target.value)} /></label>
           <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
             <input id="fd_direct" type="checkbox" checked={direct} onChange={(e) => { setDirect(e.target.checked); go(1, { direct: e.target.checked }); }} style={{ display: 'inline', margin: 0 }} /> Direct plans, Growth option only</label>
