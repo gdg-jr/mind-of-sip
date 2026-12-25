@@ -23,7 +23,7 @@ const Panel = ({ children }) => <tr className="panel"><td colSpan={7}>{children}
 
 function EditPanel({ e, entries, done, pad, Note, Cancel, openFinder }) {
   const lump = isLump(e), sw = isSwitchIn(e), src = sw ? byId(entries, e.switched_from) : null, red = src ? src.redemptions.find((r) => r.switch_to === e.id) : null;
-  // the starting values of the fields, as the classic page shows them
+  // the starting values of the fields, as the old classic page (retired in V69) shows them
   const [v, setV] = useState({
     name: e.fund_name, year: String(e.start_year), month: String(e.start_month), day: String(e.day_of_month),
     date: lump ? lumpDate(e) : `${e.start_year}-${pad(e.start_month)}-${pad(e.day_of_month)}`,

@@ -8,7 +8,7 @@ import { trunc, makeLineChart, makeBarCharts, makeMoreChart, GT_TITLE } from '..
 import { exportCharts } from '../exportCharts.js';
 
 // The CHARTS tab: the headline numbers, the time line chart, the two bar charts (or one chosen extra graph) and the by-institution table.
-// Port of drawCharts() in the classic page. What it shows depends on three choices, kept here: Show (view), Fund and Graph.
+// Port of drawCharts() in the old classic page (retired in V69). What it shows depends on three choices, kept here: Show (view), Fund and Graph.
 // The Chart.js charts are drawn imperatively: each effect below builds a chart when its inputs change and destroys it on cleanup.
 // 'level' (brightness) is a dependency of every chart effect, so the colours are re-read when the slider moves; 'active' = this tab is showing.
 const Sw = ({ v }) => <span className="sw" style={{ background: `var(${v})` }}></span>;   // the little colour square in a legend note

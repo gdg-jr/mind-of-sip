@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 
 // A fund-name text box with the suggestions drop-down. After 3 or more characters it asks /api/funds (250 ms after the last key) and lists the
 // matching fund names under the box; click one, or use ↑ ↓ and Enter, to fill the box. Escape / Tab / a click elsewhere / a resize close it.
-// Port of sugAsk / sugShow / sugPick of the classic page. An older request is cancelled when a newer key is typed, so a late answer never
-// overwrites a newer one. The list is drawn into <body> (like the classic page's single #sug) so a table or card never clips it.
+// Port of sugAsk / sugShow / sugPick of the old classic page (retired in V69). An older request is cancelled when a newer key is typed, so a late answer never
+// overwrites a newer one. The list is drawn into <body> (like the old classic page (retired in V69)'s single #sug) so a table or card never clips it.
 // ref: .focus() and .hide() are available to the parent (hide is used after a row is added, because the box was cleared by code, not typing).
 const NameInput = forwardRef(function NameInput({ id, value, onValue, placeholder }, ref) {
   const [box, setBox] = useState(null);          // {left, top, width, items: [name] | null, msg} while the list is showing

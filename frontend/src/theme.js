@@ -1,5 +1,5 @@
-// Brightness: 0 = Bright ... 100 = Dark, any shade of grey in between. A port of applyLevel() from the head of the classic page.
-// The level is stored under the same key ('sip-level') as the classic page, so both pages always show the same brightness.
+// Brightness: 0 = Bright ... 100 = Dark, any shade of grey in between. A port of applyLevel() from the head of the old classic page (retired in V69).
+// The level is stored under the same key ('sip-level') as the old classic page (retired in V69), so both pages always show the same brightness.
 // Colours are applied as CSS variables (--surface, --text, ...) on the page root; styles.css uses those variables.
 const LIGHT = { surface: '#ffffff', text: '#191919', 'text-2': '#666666', border: '#dddddd', grid: '#e6e6e6', btn: '#f5f5f5',
   'series-1': '#257de0', 'series-2': '#f47230', 'series-3': '#00b894', 'series-4': '#f2a600', 'series-5': '#ee7fac', 'series-6': '#008a17', 'series-7': '#6a4ce2', 'series-8': '#ec4647',

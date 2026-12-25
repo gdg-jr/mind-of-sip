@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 // The FIND FUND NAME page: browse the whole fund list by words and institution, 20 per page, and pick one to fill a fund-name box.
-// Port of openFinder / fdGo / fdInstFill of the classic page. It takes over the whole page while 'open' (the main page stays mounted but hidden,
+// Port of openFinder / fdGo / fdInstFill of the old classic page (retired in V69). It takes over the whole page while 'open' (the main page stays mounted but hidden,
 // so a half-filled Edit or Switch panel is still there when you come back). Its own choices (words, institution, page) are kept between visits.
 // onClose(name): name is given when a fund was chosen with Select, and undefined for "Return to main page".
 export default function FundFinder({ open, onClose }) {

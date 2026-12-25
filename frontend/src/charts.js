@@ -1,4 +1,4 @@
-// Helpers for the Charts tab (Chart.js). No React here. They follow drawCharts() of the classic page (app/static/index.html).
+// Helpers for the Charts tab (Chart.js). No React here. They follow drawCharts() of the old classic page (retired in V69) (app/static/index.html).
 import Chart from 'chart.js/auto';
 import { inr, sgn, short } from './format.js';
 

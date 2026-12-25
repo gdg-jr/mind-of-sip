@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 // The shared frame of the pop-up windows: a dark layer over the page and a centred card with a title and a Close button.
-// Clicking the dark layer or pressing Escape closes it (as on the classic page). 'id' keeps the ids the shared CSS expects
+// Clicking the dark layer or pressing Escape closes it (as on the old classic page (retired in V69)). 'id' keeps the ids the shared CSS expects
 // (#holmodal, #guidemodal, #projmodal in styles.css).
 export default function Modal({ id, label, title, titleId, maxWidth, maxHeight, onClose, children }) {
   useEffect(() => {

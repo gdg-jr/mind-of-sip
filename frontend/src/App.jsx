@@ -23,12 +23,12 @@ export default function App() {
   const [level, setLevel] = useState(savedLevel);       // brightness 0..100, remembered in this browser
   const [open, setOpen] = useState(null);                // which window is open: 'proj' | 'hol' | 'guide' | 'recalc' | null
   const [config, setConfig] = useState({ version: '' });
-  // the SIP list, kept in this browser (same key as the classic page); 'status' is the message line under the list; 'panel' is the row panel open
-  // The list is always kept sorted (active SIPs first, then by fund name), like the classic page: the server numbers the rows by their place
+  // the SIP list, kept in this browser (same key as the old classic page (retired in V69)); 'status' is the message line under the list; 'panel' is the row panel open
+  // The list is always kept sorted (active SIPs first, then by fund name), like the old classic page (retired in V69): the server numbers the rows by their place
   // in the list it receives, so both pages must send the same order to get the same row numbers (#1, #2 ...).
   const [entries, setEntriesRaw] = useState(() => store.sorted(store.load()));
   const setEntries = (list) => setEntriesRaw(store.sorted(list));
-  // after a reload the classic page says how many lines it brought back (unless it is about to bring the results back too); so does this one
+  // after a reload the old classic page (retired in V69) says how many lines it brought back (unless it is about to bring the results back too); so does this one
   const hadResults = (() => { try { return localStorage.getItem('sip-calc') === '1'; } catch (e) { return false; } })();
   const [status, setStatus] = useState(() => (entries.length && !hadResults ? `Restored your ${entries.length} SIP line(s) saved in this browser. Click Calculate to see results.` : ''));
   const [panel, setPanel] = useState(null);                // {id, mode: 'edit'|'stop'|'pause'|'resume'|'redeem'|'switch'} or null
@@ -37,7 +37,7 @@ export default function App() {
   // the newest list, for the calculation (a timer must never use an old one)
   const entriesRef = useRef(entries); entriesRef.current = entries;
   const calc = useCalculation(entriesRef, setStatus);
-  // a change to the list refreshes the results if there are any (nothing left to calculate clears them): the classic page's afterChange()
+  // a change to the list refreshes the results if there are any (nothing left to calculate clears them): the old classic page (retired in V69)'s afterChange()
   const change = (list) => {
     list = store.sorted(list); setEntries(list); entriesRef.current = list;
     if (!calc.data) return;
@@ -97,7 +97,7 @@ export default function App() {
   // useLayoutEffect, not useEffect: the colours must be in place BEFORE the charts below read them in their own effects
   useLayoutEffect(() => { applyLevel(level); saveLevel(level); }, [level]);
 
-  // version and mode from the server (the same call the classic page makes)
+  // version and mode from the server (the same call the old classic page (retired in V69) makes)
   useEffect(() => { fetch('/api/config').then((r) => r.json()).then(setConfig).catch(() => {}); }, []);
 
   // Log out (hosted copy): end the session, then go to the sign-in page. Close app (local copy): stop the local server and show a goodbye page.
@@ -116,7 +116,7 @@ export default function App() {
   const current = c && c.monthly_total ? { monthly: c.monthly_total, value: c.current_value } : null;
   const nextNote = calc.nextAt ? 'Next refresh around ' + calc.nextAt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST' : '';
 
-  // after Close app the page is replaced by a short goodbye (same words as the classic page)
+  // after Close app the page is replaced by a short goodbye (same words as the old classic page (retired in V69))
   if (closed) return (
     <div style={{ maxWidth: 520, margin: '15vh auto', font: '16px system-ui,sans-serif', textAlign: 'center' }}>
       <h2>SIP Calculator has closed</h2><p>The app stopped cleanly and the black window closes by itself. You can close this tab now.</p></div>);
@@ -135,12 +135,10 @@ export default function App() {
           <BrightnessControl level={level} onChange={setLevel} />
           {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
           {config.hosted && <button id="logoutBtn" onClick={logout}>Log out</button>}
-          {/* the old HTML page, kept as a safety net */}
-          <a id="classicLink" href="/classic" title="The older plain-HTML version of this page (same list, same features)">Classic page</a>
         </div>
       </div>
 
-      {/* top card: the form on the left; on the right the logo with the Guide button under it (same layout as the classic page) */}
+      {/* top card: the form on the left; on the right the logo with the Guide button under it (same layout as the old classic page (retired in V69)) */}
       <div className="card" style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 640px', minWidth: 0 }}>
           <h2 style={{ marginTop: 0 }}>1. Add SIPs</h2>
@@ -188,7 +186,7 @@ export default function App() {
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}
 
-      {/* the disclaimer line, word for word as on the classic page */}
+      {/* the disclaimer line, word for word as on the old classic page (retired in V69) */}
       <p id="disclaimer" className="neg" style={{ fontSize: 12, margin: '22px 4px 14px', lineHeight: 1.5, textAlign: 'center' }}>'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
       </div>
       <FundFinder open={finding} onClose={closeFinder} />
