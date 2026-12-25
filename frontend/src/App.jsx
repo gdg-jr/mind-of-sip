@@ -9,6 +9,7 @@ import Alerts from './components/Alerts.jsx';
 import Results from './components/Results.jsx';
 import SipInfo from './components/SipInfo.jsx';
 import ChartsTab from './components/ChartsTab.jsx';
+import DateChangesWindow from './components/DateChangesWindow.jsx';
 import FundFinder from './components/FundFinder.jsx';
 import useCalculation from './useCalculation.js';
 import { download } from './format.js';
@@ -20,7 +21,7 @@ import { applyLevel, savedLevel, saveLevel } from './theme.js';
 // the Heads-up strip and the Results, Charts and SIP Info tabs, Find fund name with the suggestions, and the Excel upload. Page furniture: logo, Log out / Close app, disclaimer, ?fresh and the 401 redirect (the last two live in main.jsx).
 export default function App() {
   const [level, setLevel] = useState(savedLevel);       // brightness 0..100, remembered in this browser
-  const [open, setOpen] = useState(null);                // which window is open: 'proj' | 'hol' | 'guide' | null
+  const [open, setOpen] = useState(null);                // which window is open: 'proj' | 'hol' | 'guide' | 'recalc' | null
   const [config, setConfig] = useState({ version: '' });
   // the SIP list, kept in this browser (same key as the classic page); 'status' is the message line under the list; 'panel' is the row panel open
   // The list is always kept sorted (active SIPs first, then by fund name), like the classic page: the server numbers the rows by their place
@@ -176,12 +177,13 @@ export default function App() {
           <button key={k} id={'tab_' + k} role="tab" className={calc.tab === k ? 'primary' : ''} aria-selected={calc.tab === k} onClick={() => calc.setTab(k)}>{label}</button>)}
       </div>
       <div id="results" style={{ display: calc.data && calc.tab === 'results' ? '' : 'none' }}>
-        {calc.data && <Results data={calc.data} view={calc.view} setView={calc.setView} perfOpen={calc.perfOpen} setPerfOpen={calc.setPerfOpen} order={calc.order} setOrder={calc.setOrder} onTxDate={txDate} />}</div>
+        {calc.data && <Results data={calc.data} view={calc.view} setView={calc.setView} perfOpen={calc.perfOpen} setPerfOpen={calc.setPerfOpen} order={calc.order} setOrder={calc.setOrder} onTxDate={txDate} onRecalc={() => setOpen('recalc')} />}</div>
       <div id="charts" style={{ display: calc.data && calc.tab === 'charts' ? '' : 'none' }}>
         {calc.data && <ChartsTab data={calc.data} level={level} active={calc.tab === 'charts'} />}</div>
       <div id="sipinfo" style={{ display: calc.data && calc.tab === 'info' ? '' : 'none' }}>
         {calc.data && <SipInfo data={calc.data} view={calc.view} setView={calc.setView} order={calc.order} />}</div>
 
+      {open === 'recalc' && <DateChangesWindow entries={entriesRef.current} onClose={close} />}
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}

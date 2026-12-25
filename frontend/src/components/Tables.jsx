@@ -83,8 +83,12 @@ const TX_NOTE = {
   redeem: 'This is the date of the redemption.',
 };
 
+// 'Recalc' sits at the right end of the bar, above the Edit date column: it opens the window that shows what the date changes did
+const RecalcButton = ({ onClick }) => <button id="txrecalc" className="b-blue" style={{ marginLeft: 'auto' }} onClick={onClick}
+  title="Recalculate with and without your date changes and show the difference">Recalc</button>;
+
 // Rows per page + Previous / Next, shown above and below the table (only when there is more than the smallest page)
-function PageBar({ n, size, setSize, page, setPage, pages, id }) {
+function PageBar({ n, size, setSize, page, setPage, pages, id, onRecalc }) {
   const from = n ? (page - 1) * size + 1 : 0, to = Math.min(n, page * size);
   return <div className="bar" style={{ margin: '4px 0', gap: 8 }} id={id}>
     <span className="muted">Rows per page</span>
@@ -95,11 +99,12 @@ function PageBar({ n, size, setSize, page, setPage, pages, id }) {
     <button id={id + '_prev'} disabled={page <= 1} onClick={() => setPage(page - 1)}>‹ Previous</button>
     <span className="muted">Page {page} of {pages}</span>
     <button id={id + '_next'} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next ›</button>
+    {onRecalc && <RecalcButton onClick={onRecalc} />}
   </div>;
 }
 
 // 'onDate(rec, newDate)' changes the date and returns an error text, or null when it worked
-export function TxTable({ recs, onDate }) {
+export function TxTable({ recs, onDate, onRecalc }) {
   const [size, setSize] = useState(savedSize), [page, setPage] = useState(1), [editing, setEditing] = useState(null), [val, setVal] = useState(''), [err, setErr] = useState('');
   const pages = Math.max(1, Math.ceil(recs.length / size)), cur = Math.min(page, pages);   // stay on a page that exists after the list shrinks
   const shown = recs.slice((cur - 1) * size, cur * size);
@@ -108,7 +113,8 @@ export function TxTable({ recs, onDate }) {
   const save = (r) => { const e = onDate(r, val); if (e) setErr(e); else setEditing(null); };
   const kind = (r) => (r.type === 'buy' && !r.lump ? 'buy' : r.type === 'buy' ? 'lump' : r.type === 'redeem' ? 'redeem' : 'switch');
   return <>
-    {bar && <PageBar id="txbar" n={recs.length} size={size} setSize={setSize} page={cur} setPage={setPage} pages={pages} />}
+    {bar ? <PageBar id="txbar" n={recs.length} size={size} setSize={setSize} page={cur} setPage={setPage} pages={pages} onRecalc={onRecalc} />
+      : onRecalc && <div className="bar" style={{ margin: '4px 0' }}><RecalcButton onClick={onRecalc} /></div>}   {/* short list: just the Recalc button, on the right */}
     <Tw><table id="txtable"><thead><tr><th>Date</th><th>#</th><th>Fund</th><th>Type</th><th>From / to fund</th><th>NAV date used</th><th>Amount</th><th>NAV</th><th>Units</th><th></th></tr></thead><tbody>
       {shown.flatMap((r) => {
         const k = recKey(r), isEd = editing === k;

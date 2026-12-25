@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V66. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V67. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -397,3 +397,11 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - **Excel:** "Export list to Excel" writes an optional **Date changes** sheet (SIP #, Fund Name, Scheduled Date, New Date) and Upload reads it back, so the changes survive an export / import.
 - The classic page (`/classic`) has no pagination or Edit date; it ignores `moves` (it is the safety net, not the place for new features).
 - Tests: `ui61.py` (paging, Edit date for each kind of row, refusal of a future date, Excel round trip). `ui54/55/57` compare the pages above the Transactions table only.
+
+## V67: Recalc window for date changes
+
+- A **Recalc** button sits at the right end of the Transactions bar, above the Edit date column (also on a short table with no paging bar).
+- It opens "What your date changes did": the list is calculated twice at the same moment, as it is and with every moved-instalment note taken off (`DateChangesWindow.jsx`). For each fund with a moved instalment it shows the scheduled day, the day bought, the amount (unchanged), the NAV and the units before -> after, and a totals table for the fund (Invested, Units, Current value, Gain / loss, XIRR; without / with / difference). With more than one fund affected, a table for all funds together follows.
+- Only moved SIP instalments can be compared. A Lumpsum, redemption or switch date is part of the line itself, so there is no "without" version; the window says what it compares.
+- Opening the window does not change your list or the results on the page.
+- Test: `ui62.py`.
