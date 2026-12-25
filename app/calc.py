@@ -131,7 +131,12 @@ def institution_of(scheme_name: str) -> str:
     return OTHER_INSTITUTION
 
 
-# True for Direct + Growth plans (the 'Direct Growth only' tick in Find fund name).
+# True for Regular + Growth plans (the 'Regular plans' tick in Find fund name): Regular is the plan without 'Direct' in its name.
+def _is_regular_growth(n: str) -> bool:
+    return "growth" in n and "direct" not in n and not any(k in n for k in _OTHER_PLANS)
+
+
+# True for Direct + Growth plans (the 'Direct plans' tick in Find fund name).
 def _is_direct_growth(n: str) -> bool:
     return "direct" in n and "growth" in n and not any(k in n for k in _OTHER_PLANS) and "regular" not in n
 
@@ -181,12 +186,15 @@ def load_fund_list():
         return items
 
 
-def fund_page(q: str = "", institution: str = "", direct: bool = True, page: int = 1, size: int = 20):
-    """One page of the full list, with the institution choices (and how many funds each has) for the current search."""
+def fund_page(q: str = "", institution: str = "", direct: bool = True, page: int = 1, size: int = 20, regular: bool = False):
+    """One page of the full list, with the institution choices (and how many funds each has) for the current search.
+    direct / regular = the two plan ticks (Growth option only): one or both ticked keeps those plans, none ticked keeps every plan."""
     items = load_fund_list()
     words = (q or "").lower().split()
-    # Funds matching every typed word (and Direct Growth only, if ticked).
-    base = [i for i in items if all(w in i["n"] for w in words) and (not direct or _is_direct_growth(i["n"]))]
+    # The plan filter: tick Direct, tick Regular, tick both, or neither (= all plans, IDCW and the rest included)
+    plan_ok = lambda n: (not direct and not regular) or (direct and _is_direct_growth(n)) or (regular and _is_regular_growth(n))
+    # Funds matching every typed word and the plan ticks.
+    base = [i for i in items if all(w in i["n"] for w in words) and plan_ok(i["n"])]
     # How many matching funds each institution has: this feeds the Institution drop-down.
     counts = Counter(i["inst"] for i in base)
     # Apply the chosen institution, sort by name, and cut out the requested page.
@@ -200,6 +208,14 @@ def fund_page(q: str = "", institution: str = "", direct: bool = True, page: int
     return {"total": total, "page": page, "pages": pages, "size": size, "all_total": len(items),
             "items": [{"schemeCode": i["schemeCode"], "schemeName": i["schemeName"], "institution": i["inst"]} for i in rows],
             "institutions": [{"name": k, "count": v} for k, v in insts]}
+
+
+# Is this exactly the name of a fund in the full list? (spaces and capital letters do not matter). Used to keep invented names out of the list.
+def fund_exists(name: str):
+    key = " ".join((name or "").split()).lower()
+    if not key:
+        return None
+    return next((i["schemeName"] for i in load_fund_list() if i["n"] == key), None)
 
 
 # On a hosted copy, remember downloaded data for a while so many page loads do not each hit the free NAV service.

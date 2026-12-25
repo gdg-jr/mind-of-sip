@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V67. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V68. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -405,3 +405,11 @@ Test: `ui56.py` runs the same steps on the classic page and `/next` and compares
 - Only moved SIP instalments can be compared. A Lumpsum, redemption or switch date is part of the line itself, so there is no "without" version; the window says what it compares.
 - Opening the window does not change your list or the results on the page.
 - Test: `ui62.py`.
+
+## V68: plan ticks, today's date, checked fund names, purple Add buttons
+
+- **Find fund name** has a second tick, **Regular plans, Growth option only**, next to the Direct tick. Direct only (the default) = Direct Growth; Regular only = Regular Growth; both = Direct + Regular Growth; neither = every plan. Server: `calc.fund_page(..., regular)` and `_is_regular_growth`; `/api/fundlist?regular=`.
+- **Start date** in Add SIPs now opens as today's date (your computer's date), not 2022 / January / 5.
+- **Add SIP and Add Lumpsum stay off** until the Fund name is exactly a fund in the list (capital letters and extra spaces do not matter). New endpoint `/api/fundcheck?name=` (`calc.fund_exists`); the page waits 250 ms after typing, remembers confirmed names, and shows a short note when a name matches nothing. Lines already saved in the browser keep working.
+- **Add SIP / Add Lumpsum** are dark purple (`.b-purple`).
+- Tests: `ui63.py` (both pages). The test server has a test-only `ANYFUND=1` switch so older tests can type made-up names; ui63 runs without it. ui48/51/53 were adjusted for the new defaults.

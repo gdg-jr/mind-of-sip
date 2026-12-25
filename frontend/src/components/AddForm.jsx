@@ -1,15 +1,39 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import NameInput from './NameInput.jsx';
+import { todayStr } from '../entries.js';
 import { addSip, addLump } from '../entries.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const MonthOptions = () => MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>);
 
+// Names already confirmed as real funds (kept while the page is open, so picking the same fund again needs no new check)
+const knownFunds = new Set();
+
 // Card 1, "Add SIPs": the form and the Add SIP / Add Lumpsum buttons. The fields are kept as text, as typed.
 // Same defaults as the classic page. 'entries' is the list, 'setEntries' replaces it, 'say' shows a message under the list.
 // The Fund name box has the suggestions drop-down (NameInput); 'Find fund name' opens the full finder page and fills the box with the chosen fund.
 export default function AddForm({ entries, setEntries, say, openFinder, children }) {
-  const [f, setF] = useState({ name: '', year: '2022', month: '1', day: '5', amount: '5000', end: '' });
+  // The start date is today's date (your computer's date when the page opens), so it is always the day you are logging in on.
+  const [f, setF] = useState(() => { const [y, m, d] = todayStr().split('-').map(Number); return { name: '', year: String(y), month: String(m), day: String(d), amount: '5000', end: '' }; });
+  // Is the typed name exactly a fund in the list? Add SIP / Add Lumpsum stay off until it is, so the list can never hold an invented name.
+  // 'chk' remembers the answer for one name; it only counts while the box still holds that same name.
+  const [chk, setChk] = useState({ name: '', ok: false });
+  useEffect(() => {
+    const n = f.name.trim();
+    if (!n) { setChk({ name: '', ok: false }); return; }
+    if (knownFunds.has(n.toLowerCase())) { setChk({ name: n, ok: true }); return; }
+    const t = setTimeout(async () => {          // wait for a pause in typing, then ask the server
+      try {
+        const j = await (await fetch('/api/fundcheck?name=' + encodeURIComponent(n))).json();
+        if (j.ok) knownFunds.add(n.toLowerCase());
+        setChk({ name: n, ok: !!j.ok });
+      } catch (e) { setChk({ name: n, ok: false }); }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [f.name]);
+  const valid = chk.ok && chk.name === f.name.trim();
+  const hint = valid ? '' : 'Pick a fund from the suggestions, or with Find fund name. The name must match a fund in the list.';
+  const asked = f.name.trim() && chk.name === f.name.trim() && !chk.ok;   // the check finished and found nothing
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const nameRef = useRef(null);
 
@@ -29,6 +53,7 @@ export default function AddForm({ entries, setEntries, say, openFinder, children
       <div className="namecol">
       <label>Fund name<NameInput id="f_name" ref={nameRef} placeholder="e.g. HDFC Flexi Cap Direct Growth" value={f.name} onValue={(n) => setF((cur) => ({ ...cur, name: n }))} /></label>
       <button className="b-blue" onClick={() => openFinder((n) => setF((cur) => ({ ...cur, name: n })), 'f_name')} title="Browse every fund in the source, by institution, and pick one">Find fund name</button>
+      {asked && <span className="muted neg" id="f_hint" style={{ maxWidth: 330 }}>No fund has exactly this name. Pick one from the suggestions or use Find fund name.</span>}
       </div>
       <label>Start year<input id="f_year" type="number" style={{ width: 80 }} value={f.year} onChange={set('year')} /></label>
       <label>Start month<select id="f_month" style={{ width: 120 }} value={f.month} onChange={set('month')}><MonthOptions /></select></label>
@@ -36,8 +61,8 @@ export default function AddForm({ entries, setEntries, say, openFinder, children
       <label>Amount (₹)<input id="f_amt" type="number" style={{ width: 90 }} value={f.amount} onChange={set('amount')} /></label>
       <label>End date <span className="muted">(blank = ongoing)</span><input id="f_end" type="date" value={f.end} onChange={set('end')} /></label>
       <div className="btns"><span className="lbl-gap" aria-hidden="true">&nbsp;</span><div className="btnrow">
-      <button onClick={onAddSip}>Add SIP</button>
-      <button onClick={onAddLump} title="Record ONE investment made on the date given (start year, month and day). It does not repeat every month. The End date box is not used.">Add Lumpsum</button>
+      <button className="b-purple" disabled={!valid} title={hint} onClick={onAddSip}>Add SIP</button>
+      <button className="b-purple" disabled={!valid} onClick={onAddLump} title={valid ? 'Record ONE investment made on the date given (start year, month and day). It does not repeat every month. The End date box is not used.' : hint}>Add Lumpsum</button>
       {children}
       </div></div>
     </div>

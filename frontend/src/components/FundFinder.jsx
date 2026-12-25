@@ -9,28 +9,29 @@ export default function FundFinder({ open, onClose }) {
   const [inst, setInst] = useState('');             // chosen institution ('' = all)
   const [instq, setInstq] = useState('');           // words that shorten the institution list
   const [direct, setDirect] = useState(true);       // Direct plans, Growth option only
+  const [regular, setRegular] = useState(false);     // Regular plans, Growth option only (both ticked = both kinds; none ticked = every plan)
   const [page, setPage] = useState(1);
   const [d, setD] = useState(null);                 // the server's answer for this page
   const [msg, setMsg] = useState('Loading…');       // the line above the list (count, or a problem)
   const seq = useRef(0), timer = useRef(null);
   // 'now' always holds the newest inst/q/direct. The debounced search (300 ms timer) would otherwise run with the values
   // from the render in which the key was pressed, and undo a tick or drop-down change made during that wait.
-  const now = useRef({}); now.current = { inst, q, direct };
+  const now = useRef({}); now.current = { inst, q, direct, regular };
 
   // Ask /api/fundlist for one page. 'seq' makes sure only the newest request may draw (a slow old answer is dropped).
   const go = async (p, over = {}) => {
-    const cur = now.current, my = ++seq.current, i2 = over.inst !== undefined ? over.inst : cur.inst, q2 = over.q !== undefined ? over.q : cur.q, dir2 = over.direct !== undefined ? over.direct : cur.direct;
+    const cur = now.current, my = ++seq.current, i2 = over.inst !== undefined ? over.inst : cur.inst, q2 = over.q !== undefined ? over.q : cur.q, dir2 = over.direct !== undefined ? over.direct : cur.direct, reg2 = over.regular !== undefined ? over.regular : cur.regular;
     setPage(p); setMsg('Loading…');
     try {
-      const r = await fetch('/api/fundlist?' + new URLSearchParams({ q: q2.trim(), institution: i2, direct: dir2, page: p }));
+      const r = await fetch('/api/fundlist?' + new URLSearchParams({ q: q2.trim(), institution: i2, direct: dir2, regular: reg2, page: p }));
       if (my !== seq.current) return;
       if (!r.ok) { setMsg('The fund list could not be loaded right now. Please try again in a moment.'); setD(null); return; }
       const j = await r.json();
       setPage(j.page); setD(j);
       // the institution choices change with the words typed (the counts differ); a choice that no longer exists goes back to 'All'
       if (!j.institutions.some((x) => x.name === i2)) setInst('');
-      setMsg(j.total ? `${j.total.toLocaleString('en-IN')} fund${j.total === 1 ? '' : 's'} · page ${j.page} of ${j.pages.toLocaleString('en-IN')}` + (dir2 ? ` · out of ${j.all_total.toLocaleString('en-IN')} in the source (untick the box to see every plan)` : '')
-        : 'No funds match. Try fewer words, another institution, or untick “Direct plans, Growth option only”.');
+      setMsg(j.total ? `${j.total.toLocaleString('en-IN')} fund${j.total === 1 ? '' : 's'} · page ${j.page} of ${j.pages.toLocaleString('en-IN')}` + (dir2 || reg2 ? ` · out of ${j.all_total.toLocaleString('en-IN')} in the source (untick the boxes to see every plan)` : '')
+        : 'No funds match. Try fewer words, another institution, or untick the plan boxes.');
     } catch (e) { if (my === seq.current) setMsg('The fund list could not be loaded: ' + e.message); }
   };
   // every time the page is opened: load the page you were on
@@ -74,6 +75,8 @@ export default function FundFinder({ open, onClose }) {
           <label style={{ flex: '1 1 220px' }}>Search words in the name<input id="fd_q" placeholder="e.g. flexi cap" style={{ width: '100%', boxSizing: 'border-box' }} value={q} onChange={(e) => typed(e.target.value)} /></label>
           <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
             <input id="fd_direct" type="checkbox" checked={direct} onChange={(e) => { setDirect(e.target.checked); go(1, { direct: e.target.checked }); }} style={{ display: 'inline', margin: 0 }} /> Direct plans, Growth option only</label>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
+            <input id="fd_regular" type="checkbox" checked={regular} onChange={(e) => { setRegular(e.target.checked); go(1, { regular: e.target.checked }); }} style={{ display: 'inline', margin: 0 }} /> Regular plans, Growth option only</label>
         </div>
         <p className="muted" id="fd_count" style={{ margin: '8px 0' }}>{msg}</p>
         <div id="fd_list">{d && d.items.map((f) => (

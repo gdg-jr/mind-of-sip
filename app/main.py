@@ -20,7 +20,7 @@ from . import auth, calc, report
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here AND in index.html (id="verLabel") when you release.
-VERSION = "V67"
+VERSION = "V68"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -186,12 +186,22 @@ def fund_suggestions(q: str = ""):
 
 # Paged list behind the 'Find fund name' window.
 @app.get("/api/fundlist")
-def fund_list(q: str = "", institution: str = "", direct: bool = True, page: int = 1):
-    """The 'Find fund name' page: every fund in the source, 20 per page, filtered by institution and words."""
+def fund_list(q: str = "", institution: str = "", direct: bool = True, page: int = 1, regular: bool = False):
+    """The 'Find fund name' page: every fund in the source, 20 per page, filtered by institution, words and the Direct / Regular plan ticks."""
     try:
-        return calc.fund_page(q, institution, direct, page, 20)
+        return calc.fund_page(q, institution, direct, page, 20, regular)
     except Exception:
         raise HTTPException(502, "Could not load the fund list from MFApi.in right now.")
+
+
+# Does a fund with exactly this name exist? The Add SIP / Add Lumpsum buttons stay off until it does, so the list never holds an invented name.
+@app.get("/api/fundcheck")
+def fund_check(name: str = ""):
+    try:
+        found = calc.fund_exists(name)
+    except Exception:
+        raise HTTPException(502, "Could not reach the fund list right now.")
+    return {"ok": found is not None, "name": found}
 
 
 # ---- The main calculation ----

@@ -123,6 +123,9 @@
   tr.panel .row { gap: 12px; }
   /* Coloured buttons: blue = main actions, yellow = stop / pause, red = remove, orange = switch, green = resume. */
   button.b-blue { background: #185FA5; border-color: #185FA5; color: #fff; }
+  /* Add SIP / Add Lumpsum: dark purple, so they stand apart from the other buttons. Greyed out (the shared :disabled style) while the fund name is not a real fund. */
+  button.b-purple { background: #5b2a86; border-color: #5b2a86; color: #fff; }
+  button.b-purple:hover:not(:disabled) { background: #6d37a0; border-color: #6d37a0; }
   button.b-yellow { background: #f2c200; border-color: #f2c200; color: #191919; }
   button.b-red { background: #d63638; border-color: #d63638; color: #fff; }
   button.b-orange { background: #f47230; border-color: #f47230; color: #191919; }
@@ -196,7 +199,7 @@
 </head>
 <body>
 <!-- Header: title and version, brightness control, Close app (local copy only) and Log out (hosted copy only). -->
-<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V67</span></h1>
+<div class="bar" style="justify-content:space-between"><h1 style="margin:0">SIP Calculator <span id="noLogin" class="muted">(standalone, no login)</span> <span id="verLabel" class="muted" style="font-size:11px;font-weight:normal" title="If this is not the newest number you were given, you are looking at an old copy">V68</span></h1>
 <div style="display:flex;gap:10px;align-items:center">
   <span class="seg" role="group" aria-label="Brightness"><button id="th_light" onclick="setTheme(0)">☀ Bright</button><input id="th_level" type="range" min="0" max="100" step="1" value="0" title="Brightness: Bright to Dark, any shade of grey in between" aria-label="Brightness" oninput="setTheme(+this.value)"><button id="th_dark" onclick="setTheme(100)">☾ Dark</button></span>
   <button id="closeBtn" onclick="closeApp()" style="display:none">Close app</button>
@@ -210,15 +213,16 @@
   <h2 style="margin-top:0">1. Add SIPs</h2>
   <div class="row addrow">
     <div class="namecol"><label>Fund name<input class="name" id="f_name" placeholder="e.g. HDFC Flexi Cap Direct Growth"></label>
-      <button class="b-blue" onclick="openFinder()" title="Browse every fund in the source, by institution, and pick one">Find fund name</button></div>
+      <button class="b-blue" onclick="openFinder()" title="Browse every fund in the source, by institution, and pick one">Find fund name</button>
+      <span class="muted neg" id="f_hint" style="display:none;max-width:330px">No fund has exactly this name. Pick one from the suggestions or use Find fund name.</span></div>
     <label>Start year<input id="f_year" type="number" value="2022" style="width:80px"></label>
     <label>Start month<select id="f_month" style="width:120px"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
     <label>Day of month<input id="f_day" type="number" min="1" max="31" value="5" style="width:70px"></label>
     <label>Amount (₹)<input id="f_amt" type="number" value="5000" style="width:90px"></label>
     <label>End date <span class="muted">(blank = ongoing)</span><input id="f_end" type="date"></label>
     <div class="btns"><span class="lbl-gap" aria-hidden="true">&nbsp;</span><div class="btnrow">
-    <button onclick="addRow()">Add SIP</button>
-    <button onclick="addLump()" title="Record ONE investment made on the date given (start year, month and day). It does not repeat every month. The End date box is not used.">Add Lumpsum</button>
+    <button id="addSipBtn" class="b-purple" onclick="addRow()">Add SIP</button>
+    <button id="addLumpBtn" class="b-purple" onclick="addLump()" title="Record ONE investment made on the date given (start year, month and day). It does not repeat every month. The End date box is not used.">Add Lumpsum</button>
     <button onclick="openHolidays()" title="Days the market is closed, year by year">Market Holidays</button>
     <button class="b-blue" onclick="openProj()" title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
     </div></div>
@@ -382,6 +386,7 @@
       <label>Institution<input id="fd_instq" placeholder="Type to shorten the list" oninput="fdInstFill()" autocomplete="off" style="margin-bottom:4px"><select id="fd_inst" onchange="fdGo(1)"><option value="">All institutions</option></select><span class="muted" id="fd_instn" style="font-size:11px"></span></label>
       <label style="flex:1 1 220px">Search words in the name<input id="fd_q" placeholder="e.g. flexi cap" style="width:100%;box-sizing:border-box" oninput="fdTyped()"></label>
       <label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input id="fd_direct" type="checkbox" checked onchange="fdGo(1)" style="display:inline;margin:0"> Direct plans, Growth option only</label>
+      <label style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input id="fd_regular" type="checkbox" onchange="fdGo(1)" style="display:inline;margin:0"> Regular plans, Growth option only</label>
     </div>
     <p class="muted" id="fd_count" style="margin:8px 0">Loading…</p>
     <div id="fd_list"></div>
@@ -528,7 +533,7 @@ function openFinder(target) {   // target = the id of the box that gets the chos
 function closeFinder(name) {
   document.body.classList.remove('finding');
   const box = $(fd.target) || $('f_name');
-  if (typeof name === 'string') { box.value = name; sugHide(); }   // one-time prefill of the box that asked for it
+  if (typeof name === 'string') { box.value = name; sugHide(); fundCheck(); }   // one-time prefill of the box that asked for it
   window.scrollTo(0, fd.scroll || 0);
   if (typeof name === 'string') { box.focus({preventScroll: true}); }
 }
@@ -547,14 +552,14 @@ async function fdGo(page) {
   const inst = $('fd_inst').value, q = $('fd_q').value.trim();
   $('fd_count').textContent = 'Loading…';
   try {
-    const r = await fetch('/api/fundlist?' + new URLSearchParams({q, institution: inst, direct: $('fd_direct').checked, page}));
+    const r = await fetch('/api/fundlist?' + new URLSearchParams({q, institution: inst, direct: $('fd_direct').checked, regular: $('fd_regular').checked, page}));
     if (my !== fd.seq) return;
     if (!r.ok) { $('fd_count').textContent = 'The fund list could not be loaded right now. Please try again in a moment.'; $('fd_list').innerHTML = ''; $('fd_pager').innerHTML = ''; return; }
     const d = await r.json(); fd.page = d.page;
     // keep the institution choices current for this search (counts change with the words typed)
     fd.insts = d.institutions; fdInstFill(d.institutions.some(i => i.name === inst) ? inst : '');
-    $('fd_count').textContent = d.total ? `${d.total.toLocaleString('en-IN')} fund${d.total === 1 ? '' : 's'} · page ${d.page} of ${d.pages.toLocaleString('en-IN')}` + ($('fd_direct').checked ? ` · out of ${d.all_total.toLocaleString('en-IN')} in the source (untick the box to see every plan)` : '')
-      : 'No funds match. Try fewer words, another institution, or untick “Direct plans, Growth option only”.';
+    $('fd_count').textContent = d.total ? `${d.total.toLocaleString('en-IN')} fund${d.total === 1 ? '' : 's'} · page ${d.page} of ${d.pages.toLocaleString('en-IN')}` + ($('fd_direct').checked || $('fd_regular').checked ? ` · out of ${d.all_total.toLocaleString('en-IN')} in the source (untick the boxes to see every plan)` : '')
+      : 'No funds match. Try fewer words, another institution, or untick the plan boxes.';
     $('fd_list').innerHTML = d.items.map(f => `<div class="fd-item"><div><div class="fd-name">${esc(f.schemeName)}</div><div class="muted">${esc(f.institution)} · code ${f.schemeCode}</div></div>
       <button class="b-green" data-name="${esc(f.schemeName)}" onclick="closeFinder(this.dataset.name)">Select</button></div>`).join('');
     const b = (label, p, dis, title) => `<button ${dis ? 'disabled' : `onclick="fdGo(${p})"`} title="${title}">${label}</button>`;
@@ -828,7 +833,7 @@ function addRow() {
     fund_name: $('f_name').value, start_year: +$('f_year').value, start_month: +$('f_month').value,
     day_of_month: +$('f_day').value, amount: +$('f_amt').value, end_date: $('f_end').value || null
   });
-  $('f_name').value = ''; $('f_end').value = ''; render();
+  $('f_name').value = ''; $('f_end').value = ''; fundCheck(); render();
 }
 // The 'Add Lumpsum' button: one investment on the date given by Start year / Start month / Day of month. It has no end date of its own;
 // the list shows the investment date in the End date column. Checks the form first, so a bad date never reaches the calculation.
@@ -846,7 +851,7 @@ function addLump() {
   entries.push({id: newId(), kind: 'lumpsum', redemptions: [], pauses: [], switched_from: null,
                 fund_name: name, start_year: y, start_month: m, day_of_month: d, amount: a, end_date: null});
   const hadEnd = !!$('f_end').value;   // an End date typed for a lumpsum is not used; say so instead of ignoring it silently
-  $('f_name').value = ''; $('f_end').value = ''; render();
+  $('f_name').value = ''; $('f_end').value = ''; fundCheck(); render();
   say('Lumpsum added' + (hadEnd ? ' (the End date box is not used for a lumpsum)' : '') + '. Click Calculate to see the results.');
 }
 // The small menu opened by a row's Actions button (Edit, Redeem, Switch, Stop, Pause, Resume, Remove).
@@ -891,7 +896,7 @@ function sugShow(inp, html) {
 }
 function sugPick(i) {
   const d = $('sug').querySelectorAll('div[data-name]')[i]; if (!d || !sugInput) return;
-  sugInput.value = d.dataset.name; const inp = sugInput; sugHide(); inp.focus();
+  sugInput.value = d.dataset.name; const inp = sugInput; sugHide(); inp.focus(); fundCheck();
 }
 function sugAsk(inp) {
   sugInput = inp; clearTimeout(sugTimer); sugIdx = -1;
@@ -1544,6 +1549,37 @@ function setTheme(level) {
   _themeTimer = setTimeout(() => { if (last) { const u = saveUi(); drawCharts(last); restoreUi(u); } }, 120);
 }
 setTheme(LEVEL);
+
+// ---------- The fund name must be a real fund: Add SIP / Add Lumpsum stay off until the name matches a fund in the list exactly ----------
+// This keeps invented names out of 'SIPs to calculate'. A name is checked with /api/fundcheck after a short pause in typing; names that
+// were confirmed once are remembered while the page is open.
+let fcTimer = null, fcSeq = 0; const fcKnown = new Set();
+const FC_HINT = 'Pick a fund from the suggestions, or with Find fund name. The name must match a fund in the list.';
+function fcApply(ok, showHint) {
+  for (const b of [$('addSipBtn'), $('addLumpBtn')]) {
+    if (b.dataset.title === undefined) b.dataset.title = b.title;   // the button's own tooltip, put back once the name is valid
+    b.disabled = !ok; b.title = ok ? b.dataset.title : FC_HINT;
+  }
+  $('f_hint').style.display = showHint ? '' : 'none';
+}
+function fundCheck() {
+  const n = $('f_name').value.trim(), my = ++fcSeq; clearTimeout(fcTimer);
+  if (!n) return fcApply(false, false);
+  if (fcKnown.has(n.toLowerCase())) return fcApply(true, false);
+  fcApply(false, false);   // off while the answer is on its way
+  fcTimer = setTimeout(async () => {
+    let ok = false;
+    try { ok = !!(await (await fetch('/api/fundcheck?name=' + encodeURIComponent(n))).json()).ok; } catch (e) {}
+    if (my !== fcSeq) return;   // typed on since: that newer check decides
+    if (ok) fcKnown.add(n.toLowerCase());
+    fcApply(ok, !ok);
+  }, 250);
+}
+$('f_name').addEventListener('input', fundCheck);
+fundCheck();
+
+// The start date offered in the Add SIPs form is today's date (your computer's date when the page opens).
+(function todayDefaults() { const [y, m, d] = todayStr().split('-').map(Number); $('f_year').value = y; $('f_month').value = m; $('f_day').value = d; })();
 
 // On page load: bring back the saved list (and results if they were on screen). After a fresh sign-in the saved data is cleared first.
 (function restoreSaved() {   // a refresh keeps your list; only an import (or a new sign-in) replaces it
