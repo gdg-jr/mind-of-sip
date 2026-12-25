@@ -16,7 +16,7 @@ export default function useCalculation(entriesRef, say) {
   const [view, setView] = useState({ inst: 'all', fund: '' });    // the Results View: institution, then fund
   const [perfOpen, setPerfOpen] = useState(false);                // the Performance block instead of the tables
   const [order, setOrderState] = useState(() => { try { const o = JSON.parse(store.get('sip-order', '[]')); return Array.isArray(o) ? o.filter((x) => typeof x === 'string') : []; } catch (e) { return []; } });
-  const [tab, setTabState] = useState(() => { const t = store.get('sip-tab', 'results'); return t === 'charts' || t === 'info' ? t : 'results'; });
+  const [tab, setTabState] = useState(() => { const t = store.get('sip-tab', 'results'); return t === 'charts' || t === 'info' || t === 'tax' ? t : 'results'; });
   const [auto, setAutoState] = useState('0');                     // minutes between automatic refreshes, '0' = off
   const [nextAt, setNextAt] = useState(null);                     // when the next automatic refresh is due
   const [runs, setRuns] = useState(0);                            // counts finished calculations; the timer restarts after each one

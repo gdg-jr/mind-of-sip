@@ -7,6 +7,7 @@ import AddForm from './components/AddForm.jsx';
 import SipList from './components/SipList.jsx';
 import Alerts from './components/Alerts.jsx';
 import Results from './components/Results.jsx';
+import TaxTab from './components/TaxTab.jsx';
 import SipInfo from './components/SipInfo.jsx';
 import ChartsTab from './components/ChartsTab.jsx';
 import DateChangesWindow from './components/DateChangesWindow.jsx';
@@ -171,7 +172,7 @@ export default function App() {
       {/* the Heads-up strip, the tab buttons and the three tab areas (all three stay in the page; only the chosen one shows) */}
       <Alerts data={calc.data} />
       <div id="tabs" className="tabs" style={{ display: calc.data ? '' : 'none' }} role="tablist">
-        {[['results', 'Results'], ['charts', 'Charts'], ['info', 'SIP Info']].map(([k, label]) =>
+        {[['results', 'Results'], ['charts', 'Charts'], ['info', 'SIP Info'], ['tax', 'Tax']].map(([k, label]) =>
           <button key={k} id={'tab_' + k} role="tab" className={calc.tab === k ? 'primary' : ''} aria-selected={calc.tab === k} onClick={() => calc.setTab(k)}>{label}</button>)}
       </div>
       <div id="results" style={{ display: calc.data && calc.tab === 'results' ? '' : 'none' }}>
@@ -180,6 +181,9 @@ export default function App() {
         {calc.data && <ChartsTab data={calc.data} level={level} active={calc.tab === 'charts'} />}</div>
       <div id="sipinfo" style={{ display: calc.data && calc.tab === 'info' ? '' : 'none' }}>
         {calc.data && <SipInfo data={calc.data} view={calc.view} setView={calc.setView} order={calc.order} />}</div>
+      {/* V73: the Tax tab. It asks the server for its own numbers only while it is showing. */}
+      <div id="taxtab" style={{ display: calc.data && calc.tab === 'tax' ? '' : 'none' }}>
+        {calc.data && <TaxTab entries={entriesRef.current} data={calc.data} active={calc.tab === 'tax'} />}</div>
 
       {open === 'recalc' && <DateChangesWindow entries={entriesRef.current} onClose={close} />}
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}

@@ -223,6 +223,7 @@ def fund_exists(name: str):
 # Cache lifetime for NAV downloads, set with the SIP_CACHE_MINUTES environment variable (see /etc/sip.env on the server).
 CACHE_SECONDS = int(os.environ.get("SIP_CACHE_MINUTES", "0")) * 60
 _cache: dict = {}
+CATEGORY: dict = {}   # scheme code -> MFApi 'scheme_category' text, filled when a fund's NAVs are downloaded
 
 
 # Return fetch() directly, or a saved copy if it is still fresh. Keeps the hosted site fast and gentle on the free API.
@@ -250,7 +251,11 @@ def _load_navs(client: httpx.Client, scheme_code):
         for d in payload["data"]
     ]
     navs.sort()
-    fund_house = (payload.get("meta") or {}).get("fund_house")
+    meta = payload.get("meta") or {}
+    fund_house = meta.get("fund_house")
+    # The fund's category (e.g. "Equity Scheme - Flexi Cap Fund") decides how it is taxed (app/tax.py). Kept beside the cache, not in the
+    # (navs, fund_house) pair that the rest of the code unpacks.
+    CATEGORY[scheme_code] = meta.get("scheme_category") or ""
     return navs, fund_house
 
 
