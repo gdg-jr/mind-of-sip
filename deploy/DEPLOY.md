@@ -56,3 +56,7 @@ Use your own web name. It asks you to choose the password for the page. When it 
 3. **Save your list first:** the list is kept in the browser, and a browser keeps it per web address, so the new address starts empty. On the old address press "Export list to Excel"; on the new one use the Excel upload. (This step goes away once the list is stored on the server.)
 4. On the server: `cd ~/sip-standalone && sudo bash deploy/change-domain.sh your-new-domain.com`. It waits until the name points at the server, then switches Caddy: the new address serves the app, `www.` and the old address forward to it. If something fails, the old setup is put back.
 5. Sign in again once on the new address.
+
+### Keeping `www.` in the address bar (V75)
+By default the bare name (`your-domain.com`) serves the app and `www.` forwards to it. To do it the other way round add `--www`:
+`sudo bash deploy/change-domain.sh your-domain.com --www` (add the old name as a second word if the script cannot find it). Then `www.your-domain.com` serves the app and the bare name forwards to it. Your saved list in the browser and the login belong to the exact address, so upload your Excel list again after switching. It is safe to run again: the previous Caddyfile is kept as `Caddyfile.bak`.
