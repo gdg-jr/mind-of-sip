@@ -71,7 +71,9 @@ and you can turn it off again (see "Going back"). The email address is not check
 
        CREATE DATABASE sip_test CHARACTER SET utf8mb4;
        CREATE USER 'sip_test'@'localhost' IDENTIFIED BY 'CHOOSE_A_PASSWORD';
+       CREATE USER 'sip_test'@'127.0.0.1' IDENTIFIED BY 'CHOOSE_A_PASSWORD';
        GRANT ALL PRIVILEGES ON sip_test.* TO 'sip_test'@'localhost';
+       GRANT ALL PRIVILEGES ON sip_test.* TO 'sip_test'@'127.0.0.1';
 
    Use a separate user like this, not `root`.
 2. In the app folder copy `local-db.example.bat` to `local-db.bat` and put your password and your MySQL port in it (it is ignored by git). Run `run.bat` once if you have not, then double-click `run-local-accounts.bat`.

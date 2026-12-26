@@ -46,19 +46,26 @@ mysqladmin ping --silent || { echo "MySQL did not start. Look at:  journalctl -u
 
 # Step 3: the database and a user that can only use it. The password is random and goes only into /etc/sip.env (readable by root only).
 echo "==> Database and user"
-if ! grep -q '^SIP_DB_URL=' /etc/sip.env; then
-  DBPW="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-  mysql << SQL
+# The user is created for BOTH host names: 'localhost' (connections through MySQL's local socket, e.g. the mysql command) and '127.0.0.1' (the app connects over the
+# network address, and with skip-name-resolve MySQL does not treat 127.0.0.1 as 'localhost'). Running this script again repairs a missing one.
+if grep -q '^SIP_DB_URL=' /etc/sip.env; then
+  DBPW="$(grep -m1 '^SIP_DB_URL=' /etc/sip.env | sed 's#^SIP_DB_URL=[^:]*://sip:\(.*\)@127.0.0.1.*#\1#')"
+  [[ "$DBPW" =~ ^[0-9a-f]+$ ]] || { echo "Could not read the database password from /etc/sip.env (SIP_DB_URL has an unexpected shape). Nothing changed."; exit 1; }
+  NEWURL=0; echo "(keeping the database password already in /etc/sip.env)"
+else
+  DBPW="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"; NEWURL=1
+fi
+mysql << SQL
 CREATE DATABASE IF NOT EXISTS sip CHARACTER SET utf8mb4;
 CREATE USER IF NOT EXISTS 'sip'@'localhost' IDENTIFIED BY '$DBPW';
+CREATE USER IF NOT EXISTS 'sip'@'127.0.0.1' IDENTIFIED BY '$DBPW';
 ALTER USER 'sip'@'localhost' IDENTIFIED BY '$DBPW';
+ALTER USER 'sip'@'127.0.0.1' IDENTIFIED BY '$DBPW';
 GRANT ALL PRIVILEGES ON sip.* TO 'sip'@'localhost';
+GRANT ALL PRIVILEGES ON sip.* TO 'sip'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
-  echo "SIP_DB_URL=mysql+pymysql://sip:$DBPW@127.0.0.1/sip" >> /etc/sip.env
-else
-  echo "(keeping the database settings already in /etc/sip.env)"
-fi
+[ "$NEWURL" = 1 ] && echo "SIP_DB_URL=mysql+pymysql://sip:$DBPW@127.0.0.1/sip" >> /etc/sip.env
 # The accounts settings: sign-up is open, at most 50 accounts. Change later with  deploy/user-admin.sh signup open|closed
 grep -q '^SIP_SIGNUP=' /etc/sip.env || echo "SIP_SIGNUP=open" >> /etc/sip.env
 grep -q '^SIP_MAX_USERS=' /etc/sip.env || echo "SIP_MAX_USERS=50" >> /etc/sip.env
