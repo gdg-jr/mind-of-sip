@@ -28,3 +28,6 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# V76: your own local test database settings (hold a password)
+local-db.bat
