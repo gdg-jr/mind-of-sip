@@ -3,6 +3,7 @@ The heavy work lives in calc.py (maths), report.py (Excel/PDF) and auth.py (pass
 
 # Standard library and third-party imports. FastAPI serves the page and the JSON endpoints; openpyxl reads and writes Excel files.
 import io
+import os
 import uuid
 from datetime import date
 from pathlib import Path
@@ -19,14 +20,22 @@ import httpx
 # Our own modules: auth = password gate, calc = all the SIP maths and NAV downloads, report = Excel/PDF builders, tax = the Tax tab's estimate.
 from . import auth, calc, report, tax
 
+# V76: accounts mode (email + password sign-in and a SIP list saved on the server). Off unless SIP_ACCOUNTS=1; the module (and its database
+# packages) is only imported when it is on, so the app on your own PC needs nothing extra. See accounts.py for the settings.
+ACCOUNTS = os.environ.get("SIP_ACCOUNTS", "") == "1"
+if ACCOUNTS:
+    from . import accounts
+
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V75"
+VERSION = "V76"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
-# Adds the login page and a check that every request is signed in. Does nothing unless SIP_PASSWORD is set (so not on your own PC).
-auth.install(app)          # password gate; only active when SIP_PASSWORD is set (hosted use)
+# The shared-password gate (login page + a check that every request is signed in). Does nothing unless SIP_PASSWORD is set (so not on your own PC).
+# In accounts mode the per-person sign-in of accounts.py (installed below, after the Entry model it needs) takes its place.
+if not ACCOUNTS:
+    auth.install(app)      # password gate; only active when SIP_PASSWORD is set (hosted use)
 # Serves the files in app/static (logo, Chart.js and so on) at /static/...
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -119,6 +128,11 @@ class Entry(BaseModel):
     moves: dict[str, str] = {}
 
 
+# V76: switch on the accounts routes (sign-up, sign-in, the saved list) now that Entry exists; it is used to check every saved list line.
+if ACCOUNTS:
+    accounts.install(app, Entry)
+
+
 # Holds the running uvicorn server when started by run_server.py. It is what lets the Close button stop the app.
 SERVER = None   # set by run_server.py; None when started some other way (e.g. a web host)
 
@@ -128,7 +142,9 @@ SERVER = None   # set by run_server.py; None when started some other way (e.g. a
 @app.get("/api/config")
 def config():
     # the Close button is shown only when the app was started by run_server.py on this computer
-    return {"can_shutdown": SERVER is not None, "version": VERSION, "hosted": auth.ENABLED, "running_from": str(STATIC.parent.parent)}
+    # 'accounts' = the page must show the sign-in / sign-up screen first and keep the list on the server; 'signup' = new accounts may be created
+    return {"can_shutdown": SERVER is not None, "version": VERSION, "hosted": auth.ENABLED or ACCOUNTS, "running_from": str(STATIC.parent.parent),
+            "accounts": ACCOUNTS, "signup": ACCOUNTS and accounts.signup_open()}
 
 
 # Close button: stops the app (only on your own PC, never on the hosted site).

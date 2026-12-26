@@ -85,6 +85,9 @@ echo "==> Web address with HTTPS ($DOMAIN)"
 cat > /etc/caddy/Caddyfile << CADDY
 $DOMAIN {
     encode gzip
+    request_body {
+        max_size 10MB
+    }
     reverse_proxy 127.0.0.1:8080
 }
 CADDY

@@ -1,7 +1,7 @@
 /* Copied unchanged from the <style> block of app/static/index.html (the classic page), so both pages look the same.
    While both pages exist, a change to a shared style has to be made in both places. */
   /* Pop-up windows (Holidays, Guide, Projection): a dark layer over the page with the window centred. */
-  #holmodal, #guidemodal, #projmodal, #recalcmodal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); align-items: center; justify-content: center;
+  #holmodal, #guidemodal, #projmodal, #recalcmodal, #acctmodal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); align-items: center; justify-content: center;
     padding: var(--bar-gap) 0; box-sizing: border-box; }
   /* Colour variables. The brightness slider (script in the head) overwrites these at run time; these are the Bright defaults, followed by the Dark set. */
   :root {

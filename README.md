@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V75. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V76. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -456,3 +456,15 @@ A new **Tax** tab next to Results / Charts / SIP Info. It is an ESTIMATE for a r
 
 ## V75: keep www. in the address bar
 - `deploy/change-domain.sh` gets a `--www` option: `www.your-domain.com` serves the app and the bare name (plus the old address) forwards to it. Without the option nothing changes. No app code changed. Documented in `deploy/DEPLOY.md`.
+
+## V76: accounts and a database
+Everything below is **off unless `SIP_ACCOUNTS=1` is set**, so the app on your own PC and the old shared-password site work exactly as before.
+With it on, people sign in with an **email and password** (open sign-up, which the owner can switch off) and each account's **SIP list is saved on the server** in a database
+(MySQL on the server; SQLite is used for the automatic tests) instead of in the browser.
+
+- **Backend:** `app/db.py` (tables `users` and `sip_rows`, SQLAlchemy; `save_list` refuses to overwrite a list another browser saved in between: it uses a version number per account), `app/accounts.py` (sign-up, sign-in, sign-out, change password, delete account, `GET/PUT /api/list`, a gate that makes every other `/api/` call need a login, rate limits, size limits), `app/useradmin.py` (list accounts, reset a password, delete). Passwords are salted scrypt hashes. The login is a JWT (HS256) in an HttpOnly, SameSite=Lax cookie; it carries the account's password counter, so changing the password signs every other browser out.
+- **Front end:** `AuthScreen.jsx` (sign in / create account), `AccountWindow.jsx` (change password, delete account), `useServerList.js` (saves each change half a second after the last edit; a stale browser reloads instead of overwriting), `main.jsx` (decides which screen to show first). The list that an earlier version kept in the browser is offered once for import into the new account. Other settings (brightness, tab, tax choices) stay in the browser.
+- **Server:** `deploy/setup-db.sh` (installs MySQL tuned for a 1 GB machine, creates the database and a user whose random password goes only into `/etc/sip.env`, turns accounts on, schedules the nightly backup), `deploy/backup-db.sh`, `deploy/user-admin.sh`. Settings: `SIP_ACCOUNTS`, `SIP_DB_URL`, `SIP_SIGNUP`, `SIP_MAX_USERS` (default 50), `SIP_MAX_ENTRIES` (default 300).
+- **On your PC:** `run-local-accounts.bat` starts the app in accounts mode against your own local MySQL (see `deploy/DEPLOY.md`, "Accounts and the database").
+- The email is not verified and there is no reset email yet; a forgotten password is reset by the owner with `deploy/user-admin.sh`.
+- Automatic tests (kept outside the zip): `test_accounts.py` (backend: sessions, limits, conflicts) and `ui68.py` (browser: sign-in, import, saved list, two browsers, password change, delete); both pass.

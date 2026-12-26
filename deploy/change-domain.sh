@@ -32,7 +32,7 @@ done
 # Step 2: new Caddyfile: MAIN serves the app; OTHER (www. or the bare name) forwards to it; the old address forwards to it too (same path).
 cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak
 {
-  echo "$MAIN {"; echo "    encode gzip"; echo "    reverse_proxy 127.0.0.1:8080"; echo "}"
+  echo "$MAIN {"; echo "    encode gzip"; echo "    request_body {"; echo "        max_size 10MB"; echo "    }"; echo "    reverse_proxy 127.0.0.1:8080"; echo "}"
   echo "$OTHER {"; echo "    redir https://$MAIN{uri} permanent"; echo "}"
   [ -z "$OLD" ] || { echo "$OLD {"; echo "    redir https://$MAIN{uri} permanent"; echo "}"; }
 } > /etc/caddy/Caddyfile
