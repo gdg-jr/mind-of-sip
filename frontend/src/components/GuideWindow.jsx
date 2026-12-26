@@ -74,7 +74,7 @@ export default function GuideWindow({ onClose }) {
       <li>NAVs come from MFApi.in, a free public source. Your fund statement is the final word if a number differs.</li>
     </ul></details>
     <details><summary>Top of the page</summary><ul className="guide">
-      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site) or <b>Close app</b> (local copy). The version number next to the title tells you which release you are on.</li>
+      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site) or <b>Close app</b> (local copy). On a site with accounts, <b>Account</b> next to it opens your account window (change password, delete account), and the small <b>Saved</b> note shows that your list is stored on the server. The version number next to the title tells you which release you are on.</li>
       <li>Your list is remembered in this browser, but signing in again starts with an empty list.</li>
     </ul></details>
     <details><summary>Good to know</summary><ul className="guide">

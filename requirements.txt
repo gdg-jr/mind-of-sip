@@ -12,3 +12,8 @@ httpx
 reportlab
 # Image support that reportlab needs.
 pillow
+# V76 (accounts mode only): database access, the MySQL driver, its login-encryption helper, and the signed login tokens.
+sqlalchemy
+pymysql
+cryptography
+pyjwt

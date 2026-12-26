@@ -1,7 +1,7 @@
 # Putting SIP Calculator on the internet (AWS Lightsail, Mumbai)
 
 About 30-40 minutes the first time. Cost: roughly US$5 a month for the server (check Lightsail's price page); the DuckDNS name is free.
-Your SIP list stays in your own browser; the server keeps no data. Anyone with the link sees only a password page.
+Without accounts (the default) your SIP list stays in your own browser; the server keeps no data, and anyone with the link sees only a password page. From V76 you can switch on accounts, where each person's list is kept in a database on the server: see "Accounts and the database (V76)" at the end.
 
 ## 1. Create the server
 1. Sign in at https://lightsail.aws.amazon.com and click **Create instance**.
@@ -60,3 +60,32 @@ Use your own web name. It asks you to choose the password for the page. When it 
 ### Keeping `www.` in the address bar (V75)
 By default the bare name (`your-domain.com`) serves the app and `www.` forwards to it. To do it the other way round add `--www`:
 `sudo bash deploy/change-domain.sh your-domain.com --www` (add the old name as a second word if the script cannot find it). Then `www.your-domain.com` serves the app and the bare name forwards to it. Your saved list in the browser and the login belong to the exact address, so upload your Excel list again after switching. It is safe to run again: the previous Caddyfile is kept as `Caddyfile.bak`.
+
+## Accounts and the database (V76)
+
+With accounts on, people sign in with an email and password and each account's SIP list is saved in MySQL on this server. It is **off until you run `deploy/setup-db.sh`**,
+and you can turn it off again (see "Going back"). The email address is not checked and there is no reset email, so you reset forgotten passwords yourself (below).
+
+### A. Try it on your own PC first (against your local MySQL)
+1. In MySQL Workbench open your local connection and run (choose your own password, letters and digits only):
+
+       CREATE DATABASE sip_test CHARACTER SET utf8mb4;
+       CREATE USER 'sip_test'@'localhost' IDENTIFIED BY 'CHOOSE_A_PASSWORD';
+       GRANT ALL PRIVILEGES ON sip_test.* TO 'sip_test'@'localhost';
+
+   Use a separate user like this, not `root`.
+2. In the app folder copy `local-db.example.bat` to `local-db.bat` and put your password and your MySQL port in it (it is ignored by git). Run `run.bat` once if you have not, then double-click `run-local-accounts.bat`.
+3. The page shows the sign-in screen. Create an account, add some SIPs, close the app, start it again: the list is still there. In Workbench the tables `users` and `sip_rows` appear in `sip_test`.
+
+### B. Turn it on at the server
+1. Upload and update as usual: `sudo bash deploy/update.sh` (this installs the new Python packages; the site still works the old way).
+2. Install MySQL and switch accounts on: `sudo bash deploy/setup-db.sh` (a few minutes). It keeps MySQL small (about 150-250 MB) and writes the database password into `/etc/sip.env`, which only root can read.
+3. Open the site, **Create a new account** (you are the first), and accept the offer to import the list your browser kept from before. Check that "Saved" shows in the header after a change, and that the same list appears on your phone after you sign in there.
+
+### C. Looking after it
+- **Accounts:** `sudo bash deploy/user-admin.sh list | status | reset-password EMAIL | delete EMAIL`. A forgotten password is replaced with `reset-password`; the person is signed out everywhere.
+- **Sign-up on or off:** `sudo bash deploy/user-admin.sh signup closed` (or `open`). Existing accounts keep working when it is closed. At most `SIP_MAX_USERS` accounts (default 50) can exist.
+- **Backups:** every night at 02:30 server time, kept 14 days in `/var/backups/sip`. Copy one to your PC now and then (the steps and the restore commands are at the top of `deploy/backup-db.sh`). A backup on the same machine is lost with the machine.
+- **Look inside with Workbench (optional):** create a connection of type *Standard TCP/IP over SSH*: SSH host = your server, SSH user `ubuntu`, SSH key file = your `.pem`; MySQL host `127.0.0.1`, port 3306, user `sip`. The password is in `/etc/sip.env` (show it on the server with `sudo grep SIP_DB_URL /etc/sip.env` and never paste it anywhere). MySQL itself stays closed to the internet, so no port has to be opened.
+- **Going back to the old shared password:** edit `/etc/sip.env`, delete the line `SIP_ACCOUNTS=1`, then `sudo systemctl restart sip`. The database is left alone; the old password and browser-kept lists work again.
+- **Other people's data:** once others sign up, their holdings are on your server. Keep the server updated, keep `/etc/sip.env` and the `.pem` private, and tell people what is stored (email, a password hash and their SIP list). Each account can delete itself from the **Account** window.
