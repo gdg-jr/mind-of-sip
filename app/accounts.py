@@ -99,6 +99,33 @@ def clean_email(v: str) -> str:
     return (v or "").strip().lower()
 
 
+# V77: username = 3 to 30 characters: letters, digits, dot, underscore, hyphen; it starts with a letter or digit. No '@', so that the one sign-in field
+# can tell an email from a username (an '@' means email). Stored in lower case: 'Gdg' and 'gdg' are the same name.
+_USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,29}$")
+
+
+def clean_username(v: str) -> str:
+    return (v or "").strip().lower()
+
+
+def clean_name(v: str) -> str:
+    """A first or last name: trimmed, inner runs of spaces made single. Control characters make it invalid (returns '')."""
+    v = " ".join((v or "").split())
+    return "" if any(ord(ch) < 32 for ch in v) else v
+
+
+def check_profile(first: str, last: str, username: str):
+    """(first, last, username, error): the cleaned values, or an error message for the first thing that is wrong."""
+    first, last, username = clean_name(first), clean_name(last), clean_username(username)
+    if not first or len(first) > 100:
+        return first, last, username, "Please enter your first name (up to 100 characters)."
+    if not last or len(last) > 100:
+        return first, last, username, "Please enter your last name (up to 100 characters)."
+    if not _USERNAME.match(username):
+        return first, last, username, "The username needs 3 to 30 characters: letters, digits, dot, underscore or hyphen, starting with a letter or digit."
+    return first, last, username, ""
+
+
 # ---- login tokens (JWT in an HttpOnly cookie) ----
 def make_token(uid: int, pw_version: int) -> str:
     now = int(time.time())
@@ -185,8 +212,20 @@ def _err(code: int, msg: str, **extra):
 
 # ---- request shapes ----
 class Cred(BaseModel):
-    email: str
+    # Sign-in: 'login' is the username OR the email (one field on the page). 'email' is the older name of the same field and still works.
+    # Sign-up also sends first_name, last_name, username and email.
+    email: str = ""
+    login: str = ""
     password: str
+    first_name: str = ""
+    last_name: str = ""
+    username: str = ""
+
+
+class ProfileIn(BaseModel):
+    first_name: str
+    last_name: str
+    username: str
 
 
 class PwChange(BaseModel):
@@ -247,6 +286,9 @@ def install(app, entry_cls=None):
             return _err(403, "Creating new accounts is switched off on this site.")
         if LIMIT.count("signup:" + ip, SIGNUP_WINDOW) >= 5 or LIMIT.count("signup:all", SIGNUP_WINDOW) >= 30:
             return _err(429, "Too many sign-ups just now. Please try again later.")
+        first, last, uname, perr = check_profile(c.first_name, c.last_name, c.username)
+        if perr:
+            return _err(400, perr)
         email = clean_email(c.email)
         if len(email) > 254 or not _EMAIL.match(email):
             return _err(400, "Please enter a valid email address.")
@@ -258,8 +300,10 @@ def install(app, entry_cls=None):
         LIMIT.add("signup:" + ip); LIMIT.add("signup:all")
         if db.count_users() >= max_users():
             return _err(403, "This site has reached its limit of accounts for now.")
-        u = db.create_user(email, hash_password(c.password))
-        if u is None:
+        u = db.create_user(email, hash_password(c.password), first, last, uname)
+        if u is None:       # the database refused a duplicate: say which one it was
+            if db.get_by_username(uname):
+                return _err(409, "That username is already taken. Please choose another.")
             return _err(409, "That email is already registered. Please sign in instead.")
         db.touch_login(u.id)
         resp = JSONResponse({"email": u.email})
@@ -268,14 +312,17 @@ def install(app, entry_cls=None):
 
     @app.post("/api/auth/login")
     def login(request: Request, c: Cred):
-        ip, email = _ip(request), clean_email(c.email)
-        if LIMIT.count("fail:" + ip, FAIL_WINDOW) >= 20 or LIMIT.count("fail:" + email, FAIL_WINDOW) >= 5:
+        # One field: an '@' in it means an email, anything else is a username (usernames cannot contain '@').
+        ip, ident = _ip(request), clean_email(c.login or c.email)
+        if LIMIT.count("fail:" + ip, FAIL_WINDOW) >= 20 or LIMIT.count("fail:" + ident, FAIL_WINDOW) >= 5:
             return _err(429, "Too many wrong attempts. Please wait a few minutes.")
-        u = db.get_by_email(email) if len(email) <= 254 else None
-        ok = verify_password(c.password, u.pw_hash if u else _DUMMY)       # same work whether or not the email exists
+        u = None
+        if len(ident) <= 254:
+            u = db.get_by_email(ident) if "@" in ident else db.get_by_username(ident)
+        ok = verify_password(c.password, u.pw_hash if u else _DUMMY)       # same work whether or not the account exists
         if not (u and ok):
-            LIMIT.add("fail:" + ip); LIMIT.add("fail:" + email)
-            return _err(401, "Wrong email or password.")
+            LIMIT.add("fail:" + ip); LIMIT.add("fail:" + ident)
+            return _err(401, "Wrong username, email or password.")
         db.touch_login(u.id)
         resp = JSONResponse({"email": u.email})
         _set_cookie(resp, u.id, u.pw_version)
@@ -310,7 +357,20 @@ def install(app, entry_cls=None):
         if request.state.uid == 0:
             return {"email": None, "guest": True}
         u = db.get_by_id(request.state.uid)
-        return {"email": u.email}
+        return {"email": u.email, "username": u.username, "first_name": u.first_name, "last_name": u.last_name}
+
+    # Change the first name, last name and username of the signed-in account (accounts made before V77 fill them in here).
+    @app.post("/api/auth/profile")
+    def profile(request: Request, p: ProfileIn):
+        first, last, uname, perr = check_profile(p.first_name, p.last_name, p.username)
+        if perr:
+            return _err(400, perr)
+        r = db.update_profile(request.state.uid, first, last, uname)
+        if r == "taken":
+            return _err(409, "That username is already taken. Please choose another.")
+        if r != "ok":
+            return _err(404, "Account not found.")
+        return {"first_name": first, "last_name": last, "username": uname}
 
     @app.post("/api/auth/password")
     def change_password(request: Request, c: PwChange):
@@ -375,4 +435,4 @@ def install(app, entry_cls=None):
 # Paths that work without a login (the gate above lets them through).
 PUBLIC_API = {"/api/config", "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/shared", "/api/auth/logout", "/api/auth/me"}
 # Calls that only make sense with an account (a shared-password guest has none).
-ACCOUNT_ONLY = {"/api/list", "/api/auth/password", "/api/auth/delete-account"}
+ACCOUNT_ONLY = {"/api/list", "/api/auth/password", "/api/auth/delete-account", "/api/auth/profile"}

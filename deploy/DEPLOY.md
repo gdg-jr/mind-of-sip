@@ -93,7 +93,8 @@ and you can turn it off again (see "Going back"). The email address is not check
 - **Other people's data:** once others sign up, their holdings are on your server. Keep the server updated, keep `/etc/sip.env` and the `.pem` private, and tell people what is stored (email, a password hash and their SIP list). Each account can delete itself from the **Account** window.
 
 
-### Updating to V77 (empty tables and a username column)
-V77 adds seven empty tables and `users.username`; nothing uses them yet. It is the usual update: `scp` the folder, then `sudo bash deploy/update.sh`. **Do not run `setup-db.sh` again.**
+### Updating to V77 (names, username, empty tables)
+V77 adds `users.username`, `first_name` and `last_name`, and seven empty tables (nothing uses the tables yet). It is the usual update: `scp` the folder, then `sudo bash deploy/update.sh`. **Do not run `setup-db.sh` again.**
 The database is upgraded by the app itself at its first start (adds only what is missing, drops nothing). As a habit, take a backup first: `sudo /usr/local/bin/sip-backup`.
-After the update, open MySQL Workbench and refresh the `sip` schema: the new tables appear next to `users` and `sip_rows`.
+Accounts made before V77 keep working with their email. After signing in, open **Account** and fill in "Your name and username": the header then says "Hi, <first name>" and the username can be used to sign in.
+In MySQL Workbench, refresh the `sip` schema: the new tables appear next to `users` and `sip_rows`.

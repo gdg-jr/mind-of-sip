@@ -10,23 +10,28 @@ const MIN_LEN = 12;     // same minimum as the server (app/accounts.py)
 
 export default function AuthScreen({ cfg, onDone }) {
   const [mode, setMode] = useState(cfg.shared ? 'shared' : 'in');   // 'shared' = password only, 'in' = sign in with email, 'up' = create account
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState('');         // sign-up: the email.  sign-in: the one field that takes the username OR the email
+  const [first, setFirst] = useState('');
+  const [last, setLast] = useState('');
+  const [uname, setUname] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const up = mode === 'up';
   const shared = mode === 'shared';
-  const go = (m) => { setErr(''); setPw(''); setPw2(''); setMode(m); };
+  const go = (m) => { setErr(''); setPw(''); setPw2(''); setMode(m); };   // the typed names stay when you switch views
 
   const submit = async (ev) => {
     ev.preventDefault();
     setErr('');
+    if (up && (!first.trim() || !last.trim() || !uname.trim())) { setErr('Please fill in your first name, last name and username.'); return; }
+    if (up && !/^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(uname.trim())) { setErr('The username needs 3 to 30 characters: letters, digits, dot, underscore or hyphen, starting with a letter or digit.'); return; }
     if (up && pw.length < MIN_LEN) { setErr(`The password needs at least ${MIN_LEN} characters.`); return; }
     if (up && pw !== pw2) { setErr('The two passwords do not match.'); return; }
     setBusy(true);
     try {
-      const r = await fetch(shared ? '/api/auth/shared' : up ? '/api/auth/signup' : '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(shared ? { password: pw } : { email, password: pw }) });
+      const r = await fetch(shared ? '/api/auth/shared' : up ? '/api/auth/signup' : '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(shared ? { password: pw } : up ? { first_name: first, last_name: last, username: uname, email, password: pw } : { login: email, password: pw }) });
       if (r.ok) {
         // Shared password = a fresh guest session: start with an empty list, as the old login page did (nobody sees the list the last person left in this browser).
         if (shared) { try { ['sip-entries', 'sip-order', 'sip-calc'].forEach((k) => localStorage.removeItem(k)); } catch (e) { /* storage blocked */ } }
@@ -49,8 +54,16 @@ export default function AuthScreen({ cfg, onDone }) {
         <h2 style={{ margin: '0 0 4px' }} id="au_title">{up ? 'Create your account' : shared ? 'SIP Calculator' : 'Sign in'}</h2>
         <span className="muted">{shared ? 'Please sign in' : cfg.version}</span>
         {err && <p id="au_err" className="neg" role="alert" style={{ margin: '10px 0 0' }}>{err}</p>}
-        {!shared && <label style={{ display: 'block', margin: '12px 0 0' }}>Email
-          <input id="au_email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" style={{ width: '100%', boxSizing: 'border-box' }} /></label>}
+        {up && <>
+          <label style={{ display: 'block', margin: '12px 0 0' }}>First name
+            <input id="au_first" value={first} onChange={(e) => setFirst(e.target.value)} required autoFocus maxLength={100} autoComplete="given-name" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
+          <label style={{ display: 'block', margin: '12px 0 0' }}>Last name
+            <input id="au_last" value={last} onChange={(e) => setLast(e.target.value)} required maxLength={100} autoComplete="family-name" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
+          <label style={{ display: 'block', margin: '12px 0 0' }}>Username (3 to 30 characters: letters, digits, . _ -)
+            <input id="au_user" value={uname} onChange={(e) => setUname(e.target.value)} required maxLength={30} autoCapitalize="none" autoComplete="username" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
+        </>}
+        {!shared && <label style={{ display: 'block', margin: '12px 0 0' }}>{up ? 'Email' : 'Username or email'}
+          <input id="au_email" type={up ? 'email' : 'text'} value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus={!up} autoCapitalize="none" autoComplete={up ? 'email' : 'username'} style={{ width: '100%', boxSizing: 'border-box' }} /></label>}
         <label style={{ display: 'block', margin: '12px 0 0' }}>Password{up ? ` (at least ${MIN_LEN} characters)` : ''}
           <input id="au_pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} required autoFocus={shared} autoComplete={up ? 'new-password' : 'current-password'} style={{ width: '100%', boxSizing: 'border-box' }} /></label>
         {up && <label style={{ display: 'block', margin: '12px 0 0' }}>Password again

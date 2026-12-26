@@ -20,7 +20,7 @@ MySQL Workbench and the logic built on top of it in a later version:
     sip_entries                       one row per SIP / lump sum of a user (real columns instead of one JSON text)
     sip_pauses, sip_redemptions, sip_moves    the pauses, redemptions / switches and hand-moved instalment dates of one sip_entries row
     monthly_investment_records        one row per instalment (date, amount, NAV, units, paused, closed), to be filled after a calculation
-V77 also adds users.username (empty for now: sign-in still uses the email; a later version will accept the username or the email).
+V77 also adds users.username, users.first_name and users.last_name: asked at sign-up, and sign-in accepts the username OR the email (see accounts.py).
 """
 import json
 import os
@@ -46,9 +46,12 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # 254 characters is the longest legal email address; stored in lower case so the same address cannot register twice.
     email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False)
-    # V77: a short name to sign in with, later on (username OR email + password). NOT USED YET: nothing reads or writes it, sign-in is by email only.
-    # Empty (NULL) for every account for now; the unique index (below) allows many NULLs but never the same username twice.
+    # V77: a short name to sign in with (username OR email + password). Stored in lower case, so 'Gdg' and 'gdg' are the same name.
+    # Empty (NULL) for accounts made before V77; the unique index (below) allows many NULLs but never the same username twice.
     username: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # V77: asked at sign-up; the header greets the person by first name. Empty for accounts made before V77 (they can add them in the Account window).
+    first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # "scrypt$n$r$p$salt$hash" (see accounts.hash_password). Never the password itself.
     pw_hash: Mapped[str] = mapped_column(String(300), nullable=False)
     # Goes up by one on every password change; every login cookie carries the number it was issued with, so old cookies stop working.
@@ -197,12 +200,12 @@ def init(url: str | None = None) -> None:
 
 def _upgrade(engine) -> None:
     """Changes to tables that already exist (create_all never alters a table). Each step first checks whether it is already done, so this is safe on every start.
-    V77: users.username column and its unique index."""
-    insp = inspect(engine)
-    cols = {c["name"] for c in insp.get_columns("users")}
+    V77: users.username, users.first_name, users.last_name, and the unique index on username."""
+    cols = {c["name"] for c in inspect(engine).get_columns("users")}
     with engine.begin() as conn:
-        if "username" not in cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN username VARCHAR(50) NULL"))
+        for name, ddl in (("username", "VARCHAR(50)"), ("first_name", "VARCHAR(100)"), ("last_name", "VARCHAR(100)")):
+            if name not in cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl} NULL"))
     if "ux_users_username" not in {i["name"] for i in inspect(engine).get_indexes("users")}:
         with engine.begin() as conn:
             conn.execute(text("CREATE UNIQUE INDEX ux_users_username ON users (username)"))
@@ -233,17 +236,38 @@ def get_by_id(uid: int):
         return s.get(User, uid)
 
 
-def create_user(email: str, pw_hash: str):
-    """Add an account; returns it, or None when that email is already registered (checked by the database's unique index, so two sign-ups at once cannot both win)."""
+def get_by_username(username: str):
+    with session() as s:
+        return s.scalar(select(User).where(User.username == username))
+
+
+def create_user(email: str, pw_hash: str, first_name: str | None = None, last_name: str | None = None, username: str | None = None):
+    """Add an account; returns it, or None when the email or the username is already taken (checked by the database's unique indexes, so two sign-ups at once cannot both win).
+    The caller finds out which of the two it was with get_by_email / get_by_username."""
     from sqlalchemy.exc import IntegrityError
     try:
         with session() as s:
-            u = User(email=email, pw_hash=pw_hash)
+            u = User(email=email, pw_hash=pw_hash, first_name=first_name, last_name=last_name, username=username)
             s.add(u)
             s.flush()
             return u
     except IntegrityError:
         return None
+
+
+def update_profile(uid: int, first_name: str, last_name: str, username: str):
+    """Change the names and the username of an account. Returns 'ok', 'taken' (the username belongs to someone else) or 'missing' (no such account)."""
+    from sqlalchemy.exc import IntegrityError
+    try:
+        with session() as s:
+            u = s.get(User, uid)
+            if not u:
+                return "missing"
+            u.first_name, u.last_name, u.username = first_name, last_name, username
+            s.flush()
+        return "ok"
+    except IntegrityError:
+        return "taken"
 
 
 def touch_login(uid: int) -> None:
