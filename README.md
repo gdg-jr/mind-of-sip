@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V73. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V74. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -448,3 +448,8 @@ A new **Tax** tab next to Results / Charts / SIP Info. It is an ESTIMATE for a r
 - **Fund class** comes from the MFApi category (`tax.classify`): equity schemes, arbitrage, equity savings, aggressive hybrid, balanced advantage and index funds count as equity; debt schemes and conservative hybrid as specified debt; anything else (gold, overseas, unknown) as other. Every fund has a drop-down on the tab to change its class; the choice, the slab % and the cess tick are kept in the browser (`sip-tax`).
 - **Left out:** surcharge, exit load, IDCW payouts, STT/stamp duty, the old indexation rules for debt units sold before 23 Jul 2024, ELSS lock-in, income from outside the list. The exemption is used on the earlier gains first. These are listed on the tab under "How this is worked out".
 - **Tests:** `test_tax.py` (the engine against hand-worked cases) and `ui67.py` (the tab). Rule changes: edit the constants at the top of `app/tax.py` and the text on the tab.
+
+## V74: move to your own domain
+
+- New `deploy/change-domain.sh` (and a section in `deploy/DEPLOY.md`): `sudo bash deploy/change-domain.sh new-domain.com`. It waits until the new name points at the server, writes a Caddyfile where the new address serves the app and `www.` plus the old address forward to it, validates it, reloads Caddy, and puts the old file back if anything fails. No app code changed.
+- Reminder: the list lives in the browser (per web address), so export it to Excel before switching and upload it on the new address.

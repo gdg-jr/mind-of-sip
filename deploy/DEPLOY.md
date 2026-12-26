@@ -48,3 +48,11 @@ Use your own web name. It asks you to choose the password for the page. When it 
 - There is no Close app button (the server restarts itself if it ever stops).
 - NAV data is remembered for 30 minutes so repeated clicks do not hammer the free NAV service, so **Refresh NAVs** can show the same data inside that window. NAVs only change once a day anyway.
 - Use a strong password: the page is open to the whole internet.
+
+## Moving to your own domain name (V74)
+
+1. Buy the domain (for example at Cloudflare Registrar or Porkbun). Type any card details only on their site.
+2. In the registrar's DNS page add an **A record**: name `@`, value = the server's public IP (the Elastic IP); optionally a second one for `www`. Leave the proxy off (DNS only) if the registrar offers one, so Caddy can get the certificate.
+3. **Save your list first:** the list is kept in the browser, and a browser keeps it per web address, so the new address starts empty. On the old address press "Export list to Excel"; on the new one use the Excel upload. (This step goes away once the list is stored on the server.)
+4. On the server: `cd ~/sip-standalone && sudo bash deploy/change-domain.sh your-new-domain.com`. It waits until the name points at the server, then switches Caddy: the new address serves the app, `www.` and the old address forward to it. If something fails, the old setup is put back.
+5. Sign in again once on the new address.
