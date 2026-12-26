@@ -113,9 +113,10 @@ export default function App({ account = null }) {
   const [closed, setClosed] = useState(false);
   // Accounts mode: end the session, forget the flags about results on screen (so the next person here starts clean) and reload: the sign-in screen appears.
   const logout = async () => {
-    if (account) {
+    if (account || config.accounts) {      // an account, or a shared-password guest on a site with accounts
       try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
-      ['sip-calc', 'sip-order'].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+      // a guest's list lives in this browser: drop it too, so the next person here starts clean
+      (account ? ['sip-calc', 'sip-order'] : ['sip-entries', 'sip-calc', 'sip-order']).forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
       location.reload(); return;
     }
     try { await fetch('/logout', { method: 'POST' }); } catch (e) {} location.href = '/login';

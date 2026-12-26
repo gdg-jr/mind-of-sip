@@ -14,6 +14,11 @@ Settings (environment variables; on the server they live in /etc/sip.env):
   SIP_SECRET         long random text that signs the login cookie (the setup script makes one)
   SIP_COOKIE_SECURE  1 when the site is served over HTTPS (the setup script sets it)
 
+Shared password (kept from before accounts): when SIP_PASSWORD is also set (it normally is on the hosted site) the sign-in screen offers the old
+password-only sign-in as its DEFAULT, with links to 'Sign in with an email' and 'Create a new account'. It is a guest session: it belongs to no account, the
+SIP list stays in that browser only (exactly like before accounts existed) and nothing is saved on the server. Its token carries "g": 1 and the id 0.
+Changing the shared password (deploy/change-password.sh) ends all guest sessions, like it ended all logins before.
+
 How a login works: the browser gets a cookie holding a signed token (a JWT) with the account number, an expiry (30 days) and the account's
 password counter. The cookie is HttpOnly (page scripts cannot read it) and SameSite=Lax (other websites cannot make it travel with their requests).
 Every call re-checks the counter in the database, so changing the password, or deleting the account, ends every other login at once.
@@ -33,7 +38,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ValidationError
 
-from . import db
+from . import auth, db
 
 ENABLED = os.environ.get("SIP_ACCOUNTS", "") == "1"
 # Signing key of the login tokens. If none is configured a random one is made at every start (everyone has to sign in again after a restart).
@@ -111,12 +116,35 @@ def read_token(tok: str | None):
         return None
 
 
+# ---- guest (shared password) tokens: no account behind them, so uid 0 ----
+def _guest_gen() -> str:
+    """Marker of the current shared password (auth.py changes it whenever the password is changed), so a changed password ends every guest session."""
+    return auth._stored["gen"] if auth._stored else ""
+
+
+def make_guest_token() -> str:
+    now = int(time.time())
+    return jwt.encode({"sub": "0", "g": 1, "gv": _guest_gen(), "iat": now, "exp": now + DAYS * 86400}, SECRET, algorithm="HS256")
+
+
+def is_guest_token(tok: str | None) -> bool:
+    if not tok or not auth.ENABLED:
+        return False
+    try:
+        d = jwt.decode(tok, SECRET, algorithms=["HS256"])
+        return d.get("g") == 1 and d.get("gv") == _guest_gen()
+    except Exception:
+        return False
+
+
 def _set_cookie(resp, uid: int, pv: int):
     resp.set_cookie(COOKIE, make_token(uid, pv), max_age=DAYS * 86400, httponly=True, samesite="lax", secure=SECURE, path="/")
 
 
 def _current_uid(tok: str | None):
-    """The account behind this cookie, or None. Also fails when the password was changed or the account deleted since the cookie was issued."""
+    """The account behind this cookie, or None (0 = a guest who used the shared password, with no account). Also fails when the password was changed or the account deleted since the cookie was issued."""
+    if is_guest_token(tok):
+        return 0
     t = read_token(tok)
     if not t:
         return None
@@ -195,6 +223,8 @@ def install(app, entry_cls=None):
             request.state.uid = await run_in_threadpool(_current_uid, request.cookies.get(COOKIE))
             if request.state.uid is None and path not in PUBLIC_API:
                 return _err(401, "Please sign in.")
+            if request.state.uid == 0 and path in ACCOUNT_ONLY:
+                return _err(403, "This needs an account. You are signed in with the shared password, so your list stays in this browser.")
         resp = await call_next(request)
         # Basic hardening for a site anyone can reach: no content-type guessing, no framing by other sites, no referrer leaks.
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -251,6 +281,21 @@ def install(app, entry_cls=None):
         _set_cookie(resp, u.id, u.pw_version)
         return resp
 
+    # The old password-only sign-in (guest session, see the header). Same wrong-password limits as the email sign-in.
+    @app.post("/api/auth/shared")
+    def shared_login(request: Request, c: PwOnly):
+        if not auth.ENABLED:
+            return _err(404, "The shared password is not switched on for this site.")
+        ip = _ip(request)
+        if LIMIT.count("fail:" + ip, FAIL_WINDOW) >= 20:
+            return _err(429, "Too many wrong attempts. Please wait a few minutes.")
+        if not auth.check_password(c.password):
+            LIMIT.add("fail:" + ip)
+            return _err(401, "Wrong password.")
+        resp = JSONResponse({"guest": True})
+        resp.set_cookie(COOKIE, make_guest_token(), max_age=DAYS * 86400, httponly=True, samesite="lax", secure=SECURE, path="/")
+        return resp
+
     @app.post("/api/auth/logout")
     def logout():
         resp = JSONResponse({"ok": True})
@@ -262,6 +307,8 @@ def install(app, entry_cls=None):
     def me(request: Request):
         if request.state.uid is None:
             return _err(401, "Please sign in.")
+        if request.state.uid == 0:
+            return {"email": None, "guest": True}
         u = db.get_by_id(request.state.uid)
         return {"email": u.email}
 
@@ -326,4 +373,6 @@ def install(app, entry_cls=None):
 
 
 # Paths that work without a login (the gate above lets them through).
-PUBLIC_API = {"/api/config", "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/auth/me"}
+PUBLIC_API = {"/api/config", "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/shared", "/api/auth/logout", "/api/auth/me"}
+# Calls that only make sense with an account (a shared-password guest has none).
+ACCOUNT_ONLY = {"/api/list", "/api/auth/password", "/api/auth/delete-account"}

@@ -25,6 +25,8 @@
   input[type=file] { display: inline; border: none; }
   input.name { width: 300px; }
   button { padding: 8px 14px; border: 1px solid var(--border); background: var(--btn); color: var(--text); border-radius: 6px; cursor: pointer; }
+  /* V76: faded logo behind the sign-in screen, the same background the old login page had */
+  .authbg { position: fixed; inset: 0; z-index: -1; background: url(/static/logo.png) center/cover no-repeat; opacity: .07; pointer-events: none; }
   button.primary { background: #185FA5; color: #fff; border-color: #185FA5; }
   /* Tables (results and the SIP list). */
   table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }

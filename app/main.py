@@ -144,7 +144,9 @@ def config():
     # the Close button is shown only when the app was started by run_server.py on this computer
     # 'accounts' = the page must show the sign-in / sign-up screen first and keep the list on the server; 'signup' = new accounts may be created
     return {"can_shutdown": SERVER is not None, "version": VERSION, "hosted": auth.ENABLED or ACCOUNTS, "running_from": str(STATIC.parent.parent),
-            "accounts": ACCOUNTS, "signup": ACCOUNTS and accounts.signup_open()}
+            "accounts": ACCOUNTS, "signup": ACCOUNTS and accounts.signup_open(),
+            # V76: the old shared password still works as the default sign-in when SIP_PASSWORD is set (see accounts.py)
+            "shared": ACCOUNTS and auth.ENABLED}
 
 
 # Close button: stops the app (only on your own PC, never on the hosted site).
