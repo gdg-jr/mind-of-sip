@@ -91,3 +91,9 @@ and you can turn it off again (see "Going back"). The email address is not check
 - **Look inside with Workbench (optional):** create a connection of type *Standard TCP/IP over SSH*: SSH host = your server, SSH user `ubuntu`, SSH key file = your `.pem`; MySQL host `127.0.0.1`, port 3306, user `sip`. The password is in `/etc/sip.env` (show it on the server with `sudo grep SIP_DB_URL /etc/sip.env` and never paste it anywhere). MySQL itself stays closed to the internet, so no port has to be opened.
 - **Going back to the old shared password:** edit `/etc/sip.env`, delete the line `SIP_ACCOUNTS=1`, then `sudo systemctl restart sip`. The database is left alone; the old password and browser-kept lists work again.
 - **Other people's data:** once others sign up, their holdings are on your server. Keep the server updated, keep `/etc/sip.env` and the `.pem` private, and tell people what is stored (email, a password hash and their SIP list). Each account can delete itself from the **Account** window.
+
+
+### Updating to V77 (empty tables and a username column)
+V77 adds seven empty tables and `users.username`; nothing uses them yet. It is the usual update: `scp` the folder, then `sudo bash deploy/update.sh`. **Do not run `setup-db.sh` again.**
+The database is upgraded by the app itself at its first start (adds only what is missing, drops nothing). As a habit, take a backup first: `sudo /usr/local/bin/sip-backup`.
+After the update, open MySQL Workbench and refresh the `sip` schema: the new tables appear next to `users` and `sip_rows`.

@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V76. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V77. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -469,3 +469,11 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Shared password kept as the default sign-in (V76 follow-up):** when `SIP_PASSWORD` is also set (it is on the hosted site) the sign-in screen opens on the old password-only form, with links "Sign in with an email" and "Create a new account". A shared-password sign-in is a **guest session**: it belongs to no account, the list stays in that browser (like before accounts), nothing is saved on the server, and the list is cleared on sign-in and on Log out. `/api/list`, change-password and delete-account answer 403 to a guest. Changing the shared password (`deploy/change-password.sh`) ends all guest sessions. The sign-in screen has the faded logo background of the old login page (`.authbg` in `styles.css`). Code: `/api/auth/shared` and the guest token (`"g": 1`, id 0) in `app/accounts.py`, `cfg.shared` in `/api/config`.
 - The email is not verified and there is no reset email yet; a forgotten password is reset by the owner with `deploy/user-admin.sh`.
 - Automatic tests (kept outside the zip): `test_accounts.py` (backend: sessions, limits, conflicts), `test_shared.py` (shared-password guest session) and `ui68.py` / `ui69.py` (browser: sign-in, import, saved list, two browsers, password change, delete; shared-password default screen); all pass.
+
+
+## V77: tables for later, and a username column (nothing uses them yet)
+This version only **prepares the database**; the app behaves exactly as V76 does.
+- **New empty tables** (from the "SIP Dashboard - Database Design v1" document, plus the parts of a SIP line): `funds`, `fund_name_history`, `sip_entries`, `sip_pauses`, `sip_redemptions`, `sip_moves`, `monthly_investment_records`. They are created automatically at the first start after the update. **No code reads or writes them yet**: lists are still saved in `sip_rows` as in V76. They exist so the structure can be viewed in MySQL Workbench and the logic built on it in a later version. The column comments in `app/db.py` explain each one.
+- **`users.username`** (new column, empty for every account, unique when set). Sign-in still uses the **email** and password only. A later version will accept the username or the email.
+- The upgrade of an existing database is automatic and safe to repeat (`db._upgrade`): it adds the column and the index only if they are missing, and nothing is dropped or changed. `setup-db.sh` is NOT run again; the update is the usual `scp` + `update.sh`.
+- Automatic test (kept outside the zip): `test_v77.py` builds a V76-shaped database, upgrades it, and checks that accounts and lists are intact, the new tables are empty, the username index is unique, and a second start changes nothing. The table definitions were also compiled for the MySQL dialect to check the SQL.
