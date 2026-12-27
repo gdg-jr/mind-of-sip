@@ -53,11 +53,13 @@ export default function AuthScreen({ cfg, onDone }) {
   return (
     <>
     <div className="authbg" />
+    {/* V88: the version sits fixed at the bottom left of the screen in every case (sign in, create account, admin login), as on the old login page; it used to be inside the form and missing on the admin login */}
+    <div id="au_ver" className="authver">{cfg.version}</div>
     <div style={{ maxWidth: 380, margin: '6vh auto 0', padding: '0 14px', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'stretch' }}>
       <img className="brand" src="/static/logo.png" alt="Mind of SIP by gdg" style={{ width: '100%', height: 'auto', borderRadius: 16 }} />
       <form className="card" onSubmit={submit} style={{ margin: 0 }}>
         <h2 style={{ margin: '0 0 4px' }} id="au_title">{up ? 'Create your account' : shared ? 'Admin login' : 'Sign in'}</h2>
-        <span className="muted">{shared ? 'Please enter the admin password' : cfg.version}</span>
+        {shared && <span className="muted">Please enter the admin password</span>}
         {note && <p id="au_note" className="pos" role="status" style={{ margin: '10px 0 0' }}>{note}</p>}
         {err && <p id="au_err" className="neg" role="alert" style={{ margin: '10px 0 0' }}>{err}</p>}
         {up && <>
