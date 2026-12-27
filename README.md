@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V76. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V77. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -469,3 +469,14 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Shared password kept as the default sign-in (V76 follow-up):** when `SIP_PASSWORD` is also set (it is on the hosted site) the sign-in screen opens on the old password-only form, with links "Sign in with an email" and "Create a new account". A shared-password sign-in is a **guest session**: it belongs to no account, the list stays in that browser (like before accounts), nothing is saved on the server, and the list is cleared on sign-in and on Log out. `/api/list`, change-password and delete-account answer 403 to a guest. Changing the shared password (`deploy/change-password.sh`) ends all guest sessions. The sign-in screen has the faded logo background of the old login page (`.authbg` in `styles.css`). Code: `/api/auth/shared` and the guest token (`"g": 1`, id 0) in `app/accounts.py`, `cfg.shared` in `/api/config`.
 - The email is not verified and there is no reset email yet; a forgotten password is reset by the owner with `deploy/user-admin.sh`.
 - Automatic tests (kept outside the zip): `test_accounts.py` (backend: sessions, limits, conflicts), `test_shared.py` (shared-password guest session) and `ui68.py` / `ui69.py` (browser: sign-in, import, saved list, two browsers, password change, delete; shared-password default screen); all pass.
+
+
+## V77: sign-up with names and a username, sign-in by username or email, tables for later
+- **Sign-up** now asks **first name, last name, username, email and password**; all are required. The username is 3 to 30 characters (letters, digits, `.` `_` `-`, starting with a letter or digit, no `@`) and is stored in lower case, so `Gdg` and `gdg` are the same name. Code: `check_profile` in `app/accounts.py`, `AuthScreen.jsx`.
+- **Sign-in** has ONE field, "Username or email", plus the password: an `@` in it means an email, anything else is a username. The wrong-password limits count per typed name and per address, as before. The server also still accepts the older `email` field name.
+- **Header:** after signing in, **"Hi, <first name>"** replaces the old "Saved" note. While a save is running it says "Saving…" and when a save fails "Not saved", so a problem is never hidden. Accounts without a name show "Hi, there".
+- **Account window** has a new section "Your name and username" (`POST /api/auth/profile`): accounts made before V77 fill it in there; it opens by itself while something is missing. A username already used by another account is refused.
+- **Database:** `users` gets the columns `username` (unique when set), `first_name`, `last_name`. The upgrade of an existing database is automatic and safe to repeat (`db._upgrade`): it adds only what is missing, and no data is changed or dropped. `deploy/user-admin.sh list` now shows username and name.
+- **New empty tables for later** (from the "SIP Dashboard - Database Design v1" document, plus the parts of a SIP line): `funds`, `fund_name_history`, `sip_entries`, `sip_pauses`, `sip_redemptions`, `sip_moves`, `monthly_investment_records`. They are created automatically at the first start after the update and **no code reads or writes them yet**: lists are still saved in `sip_rows` as in V76. They are there so the structure can be viewed in MySQL Workbench and the logic built on it in a later version (column comments in `app/db.py`).
+- `setup-db.sh` is NOT run again; the update is the usual `scp` + `update.sh`.
+- Automatic tests (kept outside the zip): `test_v77.py` (upgrade of a V76-shaped database keeps accounts and lists; new tables empty), `test_v77_api.py` (sign-up rules, sign-in by username or email, profile changes, accounts from before V77), `ui70.py` (the same in the browser, incl. the header greeting). The table definitions were also compiled for the MySQL dialect to check the SQL.

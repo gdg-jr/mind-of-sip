@@ -1,5 +1,5 @@
 """Command-line account tools for the site owner (V76). Run through deploy/user-admin.sh on the server, which sets up the database address:
-    python -m app.useradmin list                  every account: email, created, last sign-in, number of list lines
+    python -m app.useradmin list                  every account: username, name, email, created, last sign-in, number of list lines
     python -m app.useradmin reset-password EMAIL  set a new password (read from the NEWPW environment variable, never from the command line)
     python -m app.useradmin delete EMAIL          delete an account and its saved list for good
 There is no 'forgot password' email yet, so this is how a forgotten password is replaced.
@@ -20,7 +20,10 @@ def main(argv):
         rows = db.all_users()
         print(f"{len(rows)} account(s)")
         for uid, email, created, last, n in rows:
-            print(f"  {uid:>3}  {email:<40} created {created:%Y-%m-%d}  last sign-in {last:%Y-%m-%d %H:%M}" if last else f"  {uid:>3}  {email:<40} created {created:%Y-%m-%d}  never signed in", f" lines: {n}")
+            u = db.get_by_id(uid)
+            name = ((u.first_name or "") + " " + (u.last_name or "")).strip() or "-"
+            when = f"last sign-in {last:%Y-%m-%d %H:%M}" if last else "never signed in"
+            print(f"  {uid:>3}  {(u.username or '-'):<14} {name:<22} {email:<36} created {created:%Y-%m-%d}  {when}  lines: {n}")
         return 0
     if len(argv) < 2:
         print("Please give the account's email address."); return 2

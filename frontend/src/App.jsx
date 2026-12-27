@@ -40,6 +40,8 @@ export default function App({ account = null }) {
   // Where the list is kept: in this browser (no account) or on the server (accounts mode: useServerList sends every change after a short pause).
   useEffect(() => { if (!account) store.save(entries); }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveState = useServerList(account, entries, setStatus);
+  // V77: the name shown in the header ('Hi, <first name>'); changed from the Account window without a reload.
+  const [profile, setProfile] = useState(() => (account ? { first_name: account.first_name || '', last_name: account.last_name || '', username: account.username || '' } : null));
   // Accounts mode, first time: the list this browser kept from before accounts existed is offered once, if the account's own list is still empty.
   const [legacy, setLegacy] = useState(() => (account && !account.entries.length ? store.load() : []));
 
@@ -158,7 +160,8 @@ export default function App({ account = null }) {
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <BrightnessControl level={level} onChange={setLevel} />
           {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
-          {account && <span id="saveState" className="muted" aria-live="polite">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}</span>}
+          {/* V77: 'Hi, <first name>' takes the place of the old 'Saved' note; while saving, and when a save fails, the header still says so */}
+          {account && <span id="saveState" className="muted" aria-live="polite" title="Your list is saved on the server">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Hi, ' + (profile.first_name || 'there')}</span>}
           {account && <button id="accountBtn" onClick={() => setOpen('account')} title={'Signed in as ' + account.email}>Account</button>}
           {config.hosted && <button id="logoutBtn" onClick={logout}>Log out</button>}
         </div>
@@ -220,7 +223,7 @@ export default function App({ account = null }) {
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}
-      {open === 'account' && account && <AccountWindow email={account.email} onClose={close} onDeleted={() => location.reload()} />}
+      {open === 'account' && account && <AccountWindow email={account.email} profile={profile} onProfile={setProfile} onClose={close} onDeleted={() => location.reload()} />}
 
       {/* the disclaimer line, word for word as on the old classic page (retired in V69) */}
       <p id="disclaimer" className="neg" style={{ fontSize: 12, margin: '22px 4px 14px', lineHeight: 1.5, textAlign: 'center' }}>'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>

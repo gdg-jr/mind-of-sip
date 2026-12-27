@@ -37,12 +37,12 @@ function Root() {
       const me = await realFetch('/api/auth/me');
       if (me.status === 401) { setSt({ phase: 'signin', cfg }); return; }
       if (!me.ok) throw new Error('server said ' + me.status);
-      const { email, guest } = await me.json();
+      const { email, guest, first_name, last_name, username } = await me.json();
       if (guest) { setSt({ phase: 'local' }); return; }     // signed in with the shared password: no account, the list stays in this browser
       const l = await realFetch('/api/list');
       if (!l.ok) throw new Error('server said ' + l.status);
       const { version, entries } = await l.json();
-      setSt({ phase: 'ready', account: { email, version, entries } });
+      setSt({ phase: 'ready', account: { email, version, entries, first_name, last_name, username } });
     } catch (e) { setSt({ phase: 'error', msg: String(e.message || e) }); }
   }, []);
   useEffect(() => { load(); }, [load]);
