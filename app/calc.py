@@ -803,6 +803,11 @@ def combine(results):
     return {
         "invested": round(new_money, 2),
         "redeemed": round(cash_out, 2),
+        # V89: the three columns of the Results tables. Here "redeemed" is already cash only (switches are left out of the combined view),
+        # so it is also the Withdrawn figure; Switch in / Switch out are the money moved between your own funds.
+        "cash_redeemed": round(cash_out, 2),
+        "switched_in": round(sum(r["switched_in"] for r in results), 2),
+        "switched_out": round(sum(r["switched_out"] for r in results), 2),
         "current_value": round(value, 2),
         "gain": round(value + cash_out - new_money, 2),
         "xirr_pct": pct(xirr(flows)),

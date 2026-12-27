@@ -563,3 +563,15 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - The green "bars" tile of the logo is now the tab icon (and the icon when the page is added to a phone's home screen). Files in `app/static/`: `favicon.png` (64 px, rounded transparent corners), `favicon.ico` (16/32/48/64), `apple-touch-icon.png` (180 px, solid background for iOS). `/favicon.ico` has its own route in `app/main.py`; the three files are open without signing in (the sign-in screen shows the icon too), also in the older shared-password page (`app/auth.py`). Linked from `frontend/index.html`. Test: `test_favicon.py`. No database change.
 - The move to normalised tables is now **V88** (not started).
 
+## V88: version label on the login screen
+
+- The version (e.g. V88) now sits **fixed at the bottom left** of the login screen in every case: Sign in, Create your account and Admin login, as on the old login page. Before, it was inside the form under the title and missing on the admin login. `AuthScreen.jsx` (`#au_ver`) and `styles.css` (`.authver`). Test: `ui78.py`. No database change.
+- The move to normalised tables is now **V89** (not started).
+
+## V89: Withdrawn / Switch in / Switch out
+
+- **Charts tab:** the By-institution table says **Withdrawn**, **Switch in**, **Switch out** (was Redeemed / Switched in / Switched out); "Redeemed as cash" in the figures is now "Withdrawn as cash".
+- **Results tab:** the single "Redeemed" column (cash PLUS money switched out) is replaced by the same three columns in every table that has the money group: the Combined / institution / fund summary line, the Funds table and the SIP-row tables. Withdrawn = cash only (`cash_redeemed`, or `redeemed - switched_out` for a fund or a row); `combine()` in `calc.py` now also returns `cash_redeemed`, `switched_in`, `switched_out`. `Tables.jsx` (`HEAD`, `NumCells`, `withdrawn`).
+- Not changed: the Excel / PDF report downloads (`report.py`) and the transaction labels ("Redeemed", "Switched out" on each transaction) keep their words. Test: `ui79.py`. No database change.
+- The move to normalised tables is now **V90** (not started).
+

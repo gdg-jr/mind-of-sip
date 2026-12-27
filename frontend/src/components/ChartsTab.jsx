@@ -34,11 +34,11 @@ export default function ChartsTab({ data, level, active }) {
   // ---- the time chart: what it plots, its legend note and the headline numbers, for the chosen view ----
   const spec = useMemo(() => {
     const byMonth = (rows) => Object.fromEntries(rows.map((p) => [p.month, p]));
-    const allStats = { scope: 'Overall', gain: c.gain, invested: c.invested, taken: c.redeemed, value: c.current_value, invLabel: 'Invested (new money)', takenLabel: 'Redeemed as cash' };
+    const allStats = { scope: 'Overall', gain: c.gain, invested: c.invested, taken: c.redeemed, value: c.current_value, invLabel: 'Invested (new money)', takenLabel: 'Withdrawn as cash' };
     if (view === 'all') return {
       two: true, stats: allStats,
       series: [{ label: 'Current value', data: T.map((p) => p.value), colorVar: '--series-1' }, { label: 'Amount invested', data: T.map((p) => p.invested), colorVar: '--series-2' }],
-      note: <><Sw v="--series-1" />Current value {inr(c.current_value)} {NB} <Sw v="--series-2" />Amount invested {inr(c.invested)}. The gap between the lines is your profit or loss{c.redeemed ? '; cash you redeemed stays counted in the value line' : ''}.</>,
+      note: <><Sw v="--series-1" />Current value {inr(c.current_value)} {NB} <Sw v="--series-2" />Amount invested {inr(c.invested)}. The gap between the lines is your profit or loss{c.redeemed ? '; cash you withdrew stays counted in the value line' : ''}.</>,
     };
     if (view === '__cmp') {
       const names = I.map((i) => i.institution).slice(0, 8);
@@ -123,7 +123,7 @@ export default function ChartsTab({ data, level, active }) {
         <div className="chartbox" style={{ height: 380 }}><canvas ref={cM}></canvas></div>
       </div>
       <h3>By institution (table)</h3>
-      <Tw><table><thead><tr><th>Institution</th><th>SIPs</th><th>Allocated</th><th>Share</th><th>Redeemed</th><th>Switched in</th><th>Switched out</th><th>Current value</th><th>Gain / loss</th><th>XIRR</th></tr></thead><tbody>
+      <Tw><table><thead><tr><th>Institution</th><th>SIPs</th><th>Allocated</th><th>Share</th><th>Withdrawn</th><th>Switch in</th><th>Switch out</th><th>Current value</th><th>Gain / loss</th><th>XIRR</th></tr></thead><tbody>
         {I.map((i) => <tr key={i.institution}><td>{i.institution}</td><td>{i.sips}</td><td>{inr(i.net_invested)}</td><td>{i.share_pct}%</td>
           <td>{i.cash_redeemed ? inr(i.cash_redeemed) : '–'}</td><td>{i.switched_in ? inr(i.switched_in) : '–'}</td><td>{i.switched_out ? inr(i.switched_out) : '–'}</td>
           <td>{inr(i.current_value)}</td><td className={cls(i.gain)}>{sgn(i.gain)}</td><td>{i.xirr_pct === null ? '–' : i.xirr_pct + '%'}</td></tr>)}

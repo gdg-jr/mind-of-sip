@@ -6,12 +6,19 @@ import { stat, typeLabel, PERF_COLS, inOrder } from '../calc.js';
 
 // Small table pieces shared by the Results tab. Wide tables scroll sideways inside their own box (.tw), never the whole page.
 export const Tw = ({ children }) => <div className="tw">{children}</div>;
-export const HEAD = <><th>Invested</th><th>Redeemed</th><th>Current value</th><th>Gain / loss</th><th>XIRR</th></>;
+// V89: the money columns were Invested | Redeemed | Current value | Gain | XIRR. "Redeemed" (everything taken out) is split into three, the same
+// words as the By-institution table of the Charts tab: Withdrawn (cash out), Switch in and Switch out (money moved between your own funds).
+export const HEAD = <><th>Invested</th><th>Withdrawn</th><th>Switch in</th><th>Switch out</th><th>Current value</th><th>Gain / loss</th><th>XIRR</th></>;
 
-// The five money cells of a row: Invested, Redeemed, Current value, Gain / loss, XIRR. 's' is a result row, fund, institution or the combined total.
+// Cash withdrawn. A combined / institution result carries it as cash_redeemed; a fund or a SIP row only has "redeemed", which is cash PLUS
+// money switched out, so the switch-out part is taken off.
+export const withdrawn = (s) => (s.cash_redeemed !== undefined ? s.cash_redeemed : (s.redeemed || 0) - (s.switched_out || 0));
+const money = (v) => (v ? inr(v) : '–');
+
+// The seven money cells of a row: Invested, Withdrawn, Switch in, Switch out, Current value, Gain / loss, XIRR. 's' is a result row, fund, institution or the combined total.
 export function NumCells({ s }) {
   return <>
-    <td>{inr(s.invested)}</td><td>{s.redeemed ? inr(s.redeemed) : '–'}</td><td>{inr(s.current_value)}</td>
+    <td>{inr(s.invested)}</td><td>{money(withdrawn(s))}</td><td>{money(s.switched_in)}</td><td>{money(s.switched_out)}</td><td>{inr(s.current_value)}</td>
     <td className={cls(s.gain)}>{sgn(s.gain)}</td><td>{s.xirr_pct === null ? '–' : s.xirr_pct + '%'}</td>
   </>;
 }
