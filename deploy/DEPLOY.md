@@ -133,3 +133,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. The server downloads the fund list again on start; check Find fund name: the same fund no longer appears twice.
 
+## Updating to V85
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. Check: one gear button in the header (Account and Log out inside), a gear in each row's Actions column, and in the Admin window a Reset password button on every account.
+

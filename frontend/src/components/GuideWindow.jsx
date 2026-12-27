@@ -10,7 +10,7 @@ export default function GuideWindow({ onClose }) {
     <ol className="guide">
       <li><b>Add your SIPs.</b> In <i>1. Add SIPs</i>, start typing the <b>Fund name</b> and pick from the suggestions (or use <b>Find fund name</b>). Enter the <b>Start year</b>, <b>Start month</b>, <b>Day</b> of the month the SIP is debited, and the <b>Amount</b>. Leave <b>End date</b> blank if the SIP is still running. Click <b>Add SIP</b>. Repeat for each fund.<br />
         <span className="muted">Have many? Upload an Excel file instead, or fill in the template (link under the form).</span></li>
-      <li><b>Check the list</b> under <i>2. SIPs to calculate</i>. Use <b>Actions ▾</b> on a row to change anything (edit, redeem, switch, stop, pause, resume or remove).</li>
+      <li><b>Check the list</b> under <i>2. SIPs to calculate</i>. Use the <b>⚙ gear</b> in the Actions column of a row to change anything (edit, redeem, switch, stop, pause, resume or remove).</li>
       <li>Click <b>Calculate</b>. You land on the <b>Results</b> tab.</li>
       <li>Look around: <b>Results</b> (numbers), <b>Charts</b> (pictures) and <b>SIP Info</b> (first / last / next SIP dates and instalment counts). Use <b>Show</b> and <b>Fund</b> to look at one institution or one fund.</li>
       <li><b>Export</b> what you see to Excel or PDF, or download the charts as a picture.</li>
@@ -31,7 +31,7 @@ export default function GuideWindow({ onClose }) {
       <li><b>Log out</b> asks whether to update your saved list when something is not saved: Yes saves it (and offers the Excel export before you leave), No logs out and drops the changes.</li>
       <li><b>Upload Excel</b> with a file that differs from your saved list asks "Are you sure?"; the import itself never saves.</li>
     </ul></details>
-    <details><summary>2. SIPs to calculate: the Actions menu on each row</summary><ul className="guide">
+    <details><summary>2. SIPs to calculate: the gear (Actions) menu on each row</summary><ul className="guide">
       <li><b>Edit</b>: change the fund, start month and year, day or amount. The end date is changed with Stop or Pause instead. The results update by themselves.</li>
       <li><b>Redeem</b>: take money out on a date, either the entire holding or a precise amount.</li>
       <li><b>Switch</b>: move money from this fund into another on a date. A <i>Switch-in</i> line for the new fund appears automatically; use <b>Find fund name</b> inside the panel to pick it.</li>
@@ -83,7 +83,7 @@ export default function GuideWindow({ onClose }) {
       <li>NAVs come from MFApi.in, a free public source. Your fund statement is the final word if a number differs.</li>
     </ul></details>
     <details><summary>Top of the page</summary><ul className="guide">
-      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site; the admin also has an <b>Admin</b> button there to lock or delete accounts) or <b>Close app</b> (local copy). On a site with accounts, <b>Account</b> next to it opens your account window (your name and username, change password), and the small <b>Hi, your name</b> note shows that you are signed in (it changes to <b>N unsaved</b>, <b>Saving…</b> or <b>Not saved</b> when that is the case). Your list is kept in your account only when you ask: see <b>Update my saved list</b> in the SIPs to calculate section. The version number next to the title tells you which release you are on.</li>
+      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site; the admin also has an <b>Admin</b> button there to lock, reset the password of, or delete accounts) or <b>Close app</b> (local copy). On a site with accounts, the <b>⚙ settings</b> button (the same gear symbol) holds <b>Account</b> and <b>Log out</b>; <b>Account</b> opens your account window (your name and username, change password), and the small <b>Hi, your name</b> note shows that you are signed in (it changes to <b>N unsaved</b>, <b>Saving…</b> or <b>Not saved</b> when that is the case). Your list is kept in your account only when you ask: see <b>Update my saved list</b> in the SIPs to calculate section. The version number next to the title tells you which release you are on.</li>
       <li>Your list is remembered in this browser, but signing in again starts with an empty list.</li>
     </ul></details>
     <details><summary>Good to know</summary><ul className="guide">
