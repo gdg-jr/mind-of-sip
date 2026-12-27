@@ -490,3 +490,10 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Red cross:** every pop-up window (Guide, Account, Admin, Market Holidays, Projection, Date changes) closes with a red cross (X) instead of the word "Close" (`Modal.jsx`, `button.xclose` in `styles.css`; screen readers still hear "Close"). The header's **Close app** button (stops the local copy) is a different thing and keeps its name.
 - **Database:** new column `users.is_locked` (default 0). Added automatically at the first start (safe to repeat; nothing is changed or dropped). Update steps are unchanged: `scp` + `update.sh`; do not run `setup-db.sh` again.
 - Automatic tests (kept outside the zip): `test_admin.py` (admin login, who may use `/api/admin`, lock / unlock / delete, sessions ended), `test_accounts.py`, `test_v77.py`, `test_v77_api.py`, and the browser tests `ui68.py`, `ui69.py` (sign-in default, Login as admin, Admin window, red cross), `ui70.py`; all pass.
+
+## V79: Find fund name – old rows cleared, words highlighted, typed institution picked
+
+- **Old rows are cleared** the moment a new search starts (the page shows "Loading…" and no rows), so a slow answer can never leave the previous search's rows standing under new words or a new institution. A second check after the answer is read drops an answer if a newer search has started meanwhile (`go()` in `FundFinder.jsx`).
+- **Typed words are highlighted** (yellow `mark.fd-hl`) in every fund name, and in the institution list while you type in the Institution box (`Hl` helper in `FundFinder.jsx`).
+- **A complete institution name typed or pasted into the Institution box counts as picked.** Before, the box looked filled in but nothing was filtered until a line was clicked (or Enter pressed), so the full list stayed on screen.
+- Test: `ui71.py`.

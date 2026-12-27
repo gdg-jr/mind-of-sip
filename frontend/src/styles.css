@@ -172,3 +172,6 @@
 :root { --bar-gap: 0px; }
 @media (max-width: 700px) { :root { --bar-gap: 76px; } }
 .modalcard { box-sizing: border-box; max-height: min(var(--mh), calc(100vh - 2 * var(--bar-gap) - 8px)); max-height: min(var(--mh), calc(100dvh - 2 * var(--bar-gap) - 8px)); }
+
+/* V79: typed words highlighted inside fund and institution names (Find fund name) */
+mark.fd-hl { background: #f5c518; color: #111; border-radius: 3px; padding: 0 2px; }
