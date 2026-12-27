@@ -149,3 +149,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. Check: on the login screen the version shows at the bottom left, also on Admin login.
 
+## Updating to V89
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. Check: the Results tables show Withdrawn, Switch in and Switch out; the Charts tab says Withdrawn.
+
