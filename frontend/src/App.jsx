@@ -52,6 +52,12 @@ export default function App({ account = null, admin = false }) {
   // V77: the name shown in the header ('Hi, <first name>'); changed from the Account window without a reload.
   const [profile, setProfile] = useState(() => (account ? { first_name: account.first_name || '', last_name: account.last_name || '', username: account.username || '' } : null));
   // Accounts mode, first time: the list this browser kept from before accounts existed is offered once, if the account's own list is still empty.
+  // V83.1: the browser tab title. Signed in: "<first name>'s portfolio" (follows a name change at once); admin: "mindOfSIP admin";
+  // everything else (sign-in screen, own PC, shared-password guest) keeps the page's own title "Mind of SIP" from index.html.
+  useEffect(() => {
+    const name = profile && (profile.first_name || profile.username);
+    document.title = admin ? 'mindOfSIP admin' : account ? (name ? name + "'s portfolio" : 'My portfolio') : 'Mind of SIP';
+  }, [admin, account, profile]);
   const [legacy, setLegacy] = useState(() => (account && !account.entries.length ? store.load() : []));
 
   // the newest list, for the calculation (a timer must never use an old one)
