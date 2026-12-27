@@ -104,3 +104,7 @@ In MySQL Workbench, refresh the `sip` schema: the new tables appear next to `use
 Usual update: `scp` the folder, then `sudo bash deploy/update.sh`. **Do not run `setup-db.sh` again.** Take a backup first if you like: `sudo /usr/local/bin/sip-backup`.
 The app adds the column `users.is_locked` by itself at its first start (all accounts start unlocked).
 "Login as admin" uses the shared password in `/etc/sip.env` (`SIP_PASSWORD`) or the one set with `deploy/change-password.sh`. Choose a long one: it can lock and delete every account.
+
+## Updating to V79
+
+Front end only (no database change). Standard update: back up, `scp -r` the folder (no `.pem` inside), `sudo bash deploy/update.sh`, Ctrl+F5, check the header says V79.

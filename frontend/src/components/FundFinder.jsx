@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 // Port of openFinder / fdGo / fdInstFill of the old classic page (retired in V69). It takes over the whole page while 'open' (the main page stays mounted but hidden,
 // so a half-filled Edit or Switch panel is still there when you come back). Its own choices (words, institution, page) are kept between visits.
 // onClose(name): name is given when a fund was chosen with Select, and undefined for "Return to main page".
+// V79: wrap every typed word in <mark> so you can see WHY a fund matched. 'words' is the text of a search box; matching ignores capital letters.
+function Hl({ text, words }) {
+  const ws = (words || '').trim().split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!ws.length) return text;
+  return text.split(new RegExp('(' + ws.join('|') + ')', 'gi')).map((part, k) => (k % 2 ? <mark key={k} className="fd-hl">{part}</mark> : part));
+}
 export default function FundFinder({ open, onClose }) {
   const [q, setQ] = useState('');                   // words in the name
   const [inst, setInst] = useState('');             // chosen institution ('' = all)
@@ -24,12 +30,16 @@ export default function FundFinder({ open, onClose }) {
   const go = async (p, over = {}) => {
     const cur = now.current, my = ++seq.current, i2 = over.inst !== undefined ? over.inst : cur.inst, q2 = over.q !== undefined ? over.q : cur.q, dir2 = over.direct !== undefined ? over.direct : cur.direct, reg2 = over.regular !== undefined ? over.regular : cur.regular;
     setPage(p); setMsg('Loading…');
+    // V79: the rows of the PREVIOUS search are cleared at once, so a slow answer can never leave old rows standing under the new words / institution
+    // (the institution choices and the pager are kept, so the boxes do not jump about).
+    setD((old) => (old ? { ...old, items: [] } : old));
     try {
       const r = await fetch('/api/fundlist?' + new URLSearchParams({ q: q2.trim(), institution: i2, direct: dir2, regular: reg2, page: p }));
       if (my !== seq.current) return;
       if (!r.ok) { setMsg('The fund list could not be loaded right now. Please try again in a moment.'); setD(null); return; }
       const j = await r.json();
-      setPage(j.page); setD(j);
+      if (my !== seq.current) return;                     // V79: a newer search started while this answer was being read: drop this one too
+      setPage(j.page); setD({ ...j, q: q2 });
       // the institution choices change with the words typed (the counts differ); a choice that no longer exists goes back to 'All'
       if (i2 && !j.institutions.some((x) => x.name === i2)) { setInst(''); setInstq(''); }   // the chosen institution has no funds for these words any more: back to All (box cleared too)
       setMsg(j.total ? `${j.total.toLocaleString('en-IN')} fund${j.total === 1 ? '' : 's'} · page ${j.page} of ${j.pages.toLocaleString('en-IN')}` + (dir2 || reg2 ? ` · out of ${j.all_total.toLocaleString('en-IN')} in the source (untick the boxes to see every plan)` : '')
@@ -53,6 +63,9 @@ export default function FundFinder({ open, onClose }) {
   const pick = (name) => { setInst(name); setInstq(name); setInstOpen(false); go(1, { inst: name }); };
   const instTyped = (v) => {
     setInstq(v); setInstOpen(true); setHi(0);
+    // V79: typing (or pasting) a COMPLETE institution name picks it, as the box then looks picked; before, the list stayed unfiltered
+    const exact = all.find((i) => i.name.toLowerCase() === v.trim().toLowerCase());
+    if (exact) { setInst(exact.name); setInstq(exact.name); setInstOpen(false); go(1, { inst: exact.name }); return; }
     if (inst) { setInst(''); go(1, { inst: '' }); }          // editing a picked name releases the pick
   };
   const instKey = (e) => {
@@ -62,6 +75,7 @@ export default function FundFinder({ open, onClose }) {
     else if (e.key === 'Escape') { if (instOpen) { e.stopPropagation(); setInstOpen(false); } }
   };
 
+  const fq = d && d.q !== undefined ? d.q : q;       // highlight the words the shown rows were searched with
   const pager = () => {
     if (!d || d.pages <= 1) return null;
     const b = (label, p, dis, title) => <button disabled={dis} onClick={() => go(p)} title={title}>{label}</button>;
@@ -95,7 +109,7 @@ export default function FundFinder({ open, onClose }) {
                   <div key={i.name} className="fd-inst-item" role="option" aria-selected={i.name === inst} data-name={i.name}
                     onMouseDown={(e) => { e.preventDefault(); pick(i.name); }} onMouseEnter={() => setHi(n)}
                     style={{ padding: '7px 10px', cursor: 'pointer', whiteSpace: 'nowrap', fontSize: 14, color: 'var(--text)', background: n === hi ? 'var(--btn)' : 'transparent', fontWeight: i.name === inst ? 600 : 400 }}>
-                    {i.name} ({i.count})</div>))}
+                    <Hl text={i.name} words={inst ? '' : instq} /> ({i.count})</div>))}
               </div>)}
             <span className="muted" id="fd_instn" style={{ fontSize: 11, display: 'block' }}>{qq && !inst ? `${shown.length} of ${all.length} institutions match` : ''}</span></label>
           <label style={{ flex: '1 1 220px' }}>Search words in the name<input id="fd_q" placeholder="e.g. flexi cap" style={{ width: '100%', boxSizing: 'border-box' }} value={q} onChange={(e) => typed(e.target.value)} /></label>
@@ -106,7 +120,7 @@ export default function FundFinder({ open, onClose }) {
         </div>
         <p className="muted" id="fd_count" style={{ margin: '8px 0' }}>{msg}</p>
         <div id="fd_list">{d && d.items.map((f) => (
-          <div className="fd-item" key={f.schemeCode}><div><div className="fd-name">{f.schemeName}</div><div className="muted">{f.institution} · code {f.schemeCode}</div></div>
+          <div className="fd-item" key={f.schemeCode}><div><div className="fd-name"><Hl text={f.schemeName} words={fq} /></div><div className="muted">{f.institution} · code {f.schemeCode}</div></div>
             <button className="b-green" onClick={() => onClose(f.schemeName)}>Select</button></div>))}</div>
         <div className="bar" id="fd_pager" style={{ justifyContent: 'center', marginTop: 12 }}>{pager()}</div>
       </div>
