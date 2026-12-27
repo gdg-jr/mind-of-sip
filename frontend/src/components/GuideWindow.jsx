@@ -56,7 +56,10 @@ export default function GuideWindow({ onClose }) {
       <li>One line per row: status, SIP amount, <b>First SIP date</b>, <b>Last SIP date</b>, <b>Next SIP date</b> and <b>Total SIPs</b>. A stopped or paused SIP keeps its first and last dates; only running SIPs have a next date (a * means the due date was a weekend or holiday). A one-time or switch-in line shows “-”.</li>
       <li><b>Export to Excel</b> / <b>Export PDF</b> follow the Show and Fund choice.</li>
     </ul></details>
-    <details><summary>Projection: what could a SIP grow to?</summary><ul className="guide">
+        <details><summary>Official MF sites: websites of the fund houses</summary><ul className="guide">
+      <li>Click <b>Official MF sites</b> beside Projection in the Add SIPs grid. A window lists every fund house with its website; type in the box to narrow the list, then click <b>Open</b> to visit the site in a new tab.</li>
+    </ul></details>
+<details><summary>Projection: what could a SIP grow to?</summary><ul className="guide">
       <li>Click <b>Projection</b> in the Add SIPs grid. Choose <b>Projected value</b> (give a monthly SIP, the years and a return you assume) or <b>SIP needed for a goal</b> (give the amount you want and the years; it works out the monthly SIP).</li>
       <li><b>Yearly step-up</b> raises the SIP by that percentage every year. <b>Already invested</b> is money that keeps growing at the same return. <b>Inflation</b> is optional and also shows the result in today's money.</li>
       <li><b>Use my current SIPs</b> (shown once you have results) fills in the monthly total of your running SIPs and what they are worth now.</li>

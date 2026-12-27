@@ -145,6 +145,21 @@ def _load_sites() -> dict:
 AMC_SITES = _load_sites()      # simple key -> address; the front end asks for it once (/api/amc-sites)
 
 
+def _load_site_list() -> list:
+    """V82: the same file as a plain list [{name, url}] sorted by name, for the 'Official MF sites' window (one row per fund house, aliases left out)."""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "amc_sites.json"), encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        return []
+    rows = [{"name": n, "url": v["url"]} for n, v in raw.items()
+            if not n.startswith("_") and isinstance(v, dict) and str(v.get("url", "")).startswith("https://")]
+    return sorted(rows, key=lambda r: r["name"].lower())
+
+
+AMC_LIST = _load_site_list()
+
+
 def amc_site(name: str):
     """Official address of a fund house, or None when it is not in the file."""
     return AMC_SITES.get(_site_key(name))
