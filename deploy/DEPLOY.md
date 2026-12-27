@@ -121,3 +121,7 @@ No database change. Standard update (back up, `scp -r` the folder with no `.pem`
 
 No database change. Standard update (back up, `scp -r` the folder with no `.pem` inside, `sudo bash deploy/update.sh`, Ctrl+F5, header says V82).
 
+## Updating to V83
+
+Same steps as every update (backup first: `sudo /usr/local/bin/sip-backup`; copy the folder with `scp`; on the server `sudo bash deploy/update.sh`; Ctrl+F5 and check the header says V83). No database change; do not run `setup-db.sh`. After the update, sign in, change a line: its number blinks green and **Update my saved list** lights up.
+

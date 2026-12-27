@@ -25,6 +25,12 @@ export default function GuideWindow({ onClose }) {
       <li><b>Market Holidays</b>: shows the days the market is closed this year. A SIP due on one of them is bought on the next trading day.</li>
       <li><b>Upload Excel / Download template</b>: the template explains the layout (a SIPs sheet, plus an optional Redemptions sheet). Uploading replaces the current list after asking you.</li>
     </ul></details>
+    <details><summary>2. SIPs to calculate: saving your list (accounts)</summary><ul className="guide">
+      <li><b>Nothing is saved by itself.</b> A row number that blinks green means that line is new or changed and is not yet in your account (an imported file blinks too, until saved).</li>
+      <li><b>Update my saved list</b> (top right of the section) saves the list to your account. A message then reminds you to use <b>Export list to Excel</b> to keep a copy of the updated list. If the list was changed on another device meanwhile, this save replaces it.</li>
+      <li><b>Log out</b> asks whether to update your saved list when something is not saved: Yes saves it (and offers the Excel export before you leave), No logs out and drops the changes.</li>
+      <li><b>Upload Excel</b> with a file that differs from your saved list asks "Are you sure?"; the import itself never saves.</li>
+    </ul></details>
     <details><summary>2. SIPs to calculate: the Actions menu on each row</summary><ul className="guide">
       <li><b>Edit</b>: change the fund, start month and year, day or amount. The end date is changed with Stop or Pause instead. The results update by themselves.</li>
       <li><b>Redeem</b>: take money out on a date, either the entire holding or a precise amount.</li>
@@ -77,7 +83,7 @@ export default function GuideWindow({ onClose }) {
       <li>NAVs come from MFApi.in, a free public source. Your fund statement is the final word if a number differs.</li>
     </ul></details>
     <details><summary>Top of the page</summary><ul className="guide">
-      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site; the admin also has an <b>Admin</b> button there to lock or delete accounts) or <b>Close app</b> (local copy). On a site with accounts, <b>Account</b> next to it opens your account window (your name and username, change password), and the small <b>Hi, your name</b> note shows that you are signed in and your list is stored on the server (it changes to <b>Saving…</b> or <b>Not saved</b> when that is the case). The version number next to the title tells you which release you are on.</li>
+      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site; the admin also has an <b>Admin</b> button there to lock or delete accounts) or <b>Close app</b> (local copy). On a site with accounts, <b>Account</b> next to it opens your account window (your name and username, change password), and the small <b>Hi, your name</b> note shows that you are signed in (it changes to <b>N unsaved</b>, <b>Saving…</b> or <b>Not saved</b> when that is the case). Your list is kept in your account only when you ask: see <b>Update my saved list</b> in the SIPs to calculate section. The version number next to the title tells you which release you are on.</li>
       <li>Your list is remembered in this browser, but signing in again starts with an empty list.</li>
     </ul></details>
     <details><summary>Good to know</summary><ul className="guide">

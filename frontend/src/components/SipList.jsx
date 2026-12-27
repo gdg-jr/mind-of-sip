@@ -10,7 +10,7 @@ import { isSwitchIn, isLump, lumpDate, nameOf, isStopped, livePause, pausedTip, 
 // 'change(list)' stores a changed list AND refreshes the results if there are any (the old classic page (retired in V69)'s afterChange); 'clear(list)' stores the
 // list and clears the results (used by the Remove all buttons). 'controls' = the Calculate / Refresh / Auto refresh buttons shown before the
 // status line; 'next' = the "Next refresh around ..." note; 'hasResults' = results are on screen.
-export default function SipList({ entries, change, clear, status, say, panel, setPanel, controls, next, hasResults, openFinder }) {
+export default function SipList({ unsaved, entries, change, clear, status, say, panel, setPanel, controls, next, hasResults, openFinder }) {
   const [menu, setMenu] = useState(null);   // {id, left, top} or null
   const menuEl = useRef(null);
   const rows = sorted(entries);
@@ -80,7 +80,8 @@ export default function SipList({ entries, change, clear, status, say, panel, se
     const lp = livePause(e);
     body.push(
       <tr key={e.id}>
-        <td className="muted num">{n + 1}</td>
+        {/* V83: the number blinks green while this line is not saved in the account (new, changed or imported since the last save) */}
+        <td className="muted num">{unsaved && unsaved.has(e.id) ? <span className="live" title="Not saved in your account yet. Use Update my saved list.">{n + 1}</span> : n + 1}</td>
         <td className="fn">{si ? <span className="tag">Switch-in</span> : lump ? <span className="tag lump">Lumpsum</span> : null}{e.fund_name}
           {si && <><br /><span className="muted">from {nameOf(entries, e.switched_from)}</span></>}</td>
         <td className="f" data-label="Start">{e.start_month}/{e.start_year}</td>

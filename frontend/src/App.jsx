@@ -17,6 +17,7 @@ import AccountWindow from './components/AccountWindow.jsx';
 import AdminWindow from './components/AdminWindow.jsx';
 import useCalculation from './useCalculation.js';
 import useServerList from './useServerList.js';
+import { SavedNotice, LogoutAsk, ImportAsk } from './components/SaveWindows.jsx';
 import { download } from './format.js';
 import * as store from './entries.js';
 import { applyLevel, savedLevel, saveLevel } from './theme.js';
@@ -41,7 +42,13 @@ export default function App({ account = null, admin = false }) {
   const [panel, setPanel] = useState(null);                // {id, mode: 'edit'|'stop'|'pause'|'resume'|'redeem'|'switch'} or null
   // Where the list is kept: in this browser (no account) or on the server (accounts mode: useServerList sends every change after a short pause).
   useEffect(() => { if (!account) store.save(entries); }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
-  const saveState = useServerList(account, entries, setStatus);
+  // V83: the account's list is saved only when asked (Update my saved list button, or Yes at Log out). 'sl' tells what is not saved yet.
+  const sl = useServerList(account, entries, setStatus);
+  const saveState = sl.state === 'saving' ? 'saving' : sl.state === 'error' ? 'error' : 'saved';
+  const [notice, setNotice] = useState(null);         // null | 'saved' (the pop-up after a save)
+  const [logoutAsk, setLogoutAsk] = useState(false);   // the Log out question while there are unsaved changes
+  const [logoutSaved, setLogoutSaved] = useState(false); // after Yes at Log out: the saved pop-up with Export + Log out
+  const [importAsk, setImportAsk] = useState(null);    // an imported list waiting for Yes / No: the file differs from the saved list
   // V77: the name shown in the header ('Hi, <first name>'); changed from the Account window without a reload.
   const [profile, setProfile] = useState(() => (account ? { first_name: account.first_name || '', last_name: account.last_name || '', username: account.username || '' } : null));
   // Accounts mode, first time: the list this browser kept from before accounts existed is offered once, if the account's own list is still empty.
@@ -82,22 +89,33 @@ export default function App({ account = null, admin = false }) {
     }, 0);
   };
 
-  // Import: send the chosen Excel file to /api/upload and load the rows it returns (replacing the list)
+  // Import: send the chosen Excel file to /api/upload and load the rows it returns (replacing the list).
+  // V83: the file is read first, then asked about. In an account whose saved list is not empty and not the same as the file, a pop-up asks 'are you sure';
+  // elsewhere (or when the file equals what is on screen) the old 'Importing replaces ...' question stays. An import never saves: the lines blink until saved.
+  const applyImport = (imported) => {
+    clear(imported);   // new list, and the earlier results are cleared
+    setStatus('Imported ' + imported.length + ' SIP line(s). The earlier list and results were cleared; click Calculate.' + (account ? ' Use Update my saved list to keep it in your account.' : ''));
+  };
   const upload = async (ev) => {
     const input = ev.target, file = input.files[0];
     if (!file) return;
-    if (entries.length && !window.confirm('Importing replaces the ' + entries.length + ' SIP line(s) in your list with what is in the file. Continue?')) { input.value = ''; return; }
     const fd = new FormData(); fd.append('file', file);
+    let imported;
     try {
       const r = await fetch('/api/upload', { method: 'POST', body: fd });
       if (!r.ok) throw new Error('server said ' + r.status);
-      const imported = await r.json();
-      clear(imported);   // new list, and the earlier results are cleared
-      setStatus('Imported ' + imported.length + ' SIP line(s). The earlier list and results were cleared; click Calculate.');
+      imported = await r.json();
     } catch (e) {
       setStatus('Could not read that file (' + e.message + '). Your list was not changed.');
+      input.value = ''; return;
     }
     input.value = '';
+    // the file is the same list the account already holds: keep the saved lines (same ids), so nothing blinks and nothing is asked
+    if (account && sl.saved.length && store.signature(imported) === store.signature(sl.saved)) { applyImport(sl.saved); return; }
+    if (account && sl.saved.length && store.signature(imported) !== store.signature(sl.saved)) { setImportAsk(imported); return; }
+    if (entries.length && store.signature(imported) !== store.signature(entries)
+        && !window.confirm('Importing replaces the ' + entries.length + ' SIP line(s) in your list with what is in the file. Continue?')) return;
+    applyImport(imported);
   };
 
   // Export list to Excel: the list as typed, in the template's layout
@@ -125,11 +143,22 @@ export default function App({ account = null, admin = false }) {
     }
     try { await fetch('/logout', { method: 'POST' }); } catch (e) {} location.href = '/login';
   };
-  // Import the browser's old list into the account (the change is then saved to the server like any other), and drop the browser copy.
-  const importLegacy = () => {
-    const list = store.sorted(legacy); setEntries(list); entriesRef.current = list; calc.clearResults();
+  // V83: Log out asks first when the account has unsaved changes: Yes saves them (then the saved pop-up with Export + Log out), No logs out without saving.
+  const requestLogout = () => { if (account && sl.changes > 0) setLogoutAsk(true); else logout(); };
+  const logoutYes = async () => {
+    const r = await sl.save();
+    if (r === 'ok') { setLogoutAsk(false); setLogoutSaved(true); }
+    else if (r === 'auth') logout();               // the session is gone anyway: nothing more to ask
+  };
+  // Import the browser's old list into the account. This one IS saved at once: the browser copy is removed right after, so waiting for the
+  // Update button would risk losing the lines. If the save fails the browser copy is kept and the box stays.
+  const importLegacy = async () => {
+    const list = store.sorted(legacy);
+    const r = await sl.save(list);
+    if (r !== 'ok') return;
+    setEntries(list); entriesRef.current = list; calc.clearResults();
     try { localStorage.removeItem(store.KEY); } catch (e) {}
-    setLegacy([]); setStatus(`Imported ${list.length} SIP line(s) from this browser into your account. Click Calculate.`);
+    setLegacy([]); setStatus(`Imported ${list.length} SIP line(s) from this browser into your account and saved them.`);
   };
   const closeApp = async () => {
     if (!window.confirm('Close the app? Your list stays saved in this browser. Export it to Excel if you want a backup copy.')) return;
@@ -138,6 +167,8 @@ export default function App({ account = null, admin = false }) {
     window.close();   // works only if the browser allows it; the message covers the rest
   };
 
+  // V83: the Update my saved list button: save, then the pop-up that points to Export list to Excel
+  const updateDb = async () => { if ((await sl.save()) === 'ok') setNotice('saved'); };
   const close = () => setOpen(null);
   // 'Use my current SIPs' in Projection: the monthly total of running SIPs and what they are worth now, from the combined result
   const c = calc.data && calc.data.combined;
@@ -163,11 +194,11 @@ export default function App({ account = null, admin = false }) {
           <BrightnessControl level={level} onChange={setLevel} />
           {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
           {/* V77: 'Hi, <first name>' takes the place of the old 'Saved' note; while saving, and when a save fails, the header still says so */}
-          {account && <span id="saveState" className="muted" aria-live="polite" title="Your list is saved on the server">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Hi, ' + (profile.first_name || 'there')}</span>}
+          {account && <span id="saveState" className="muted" aria-live="polite" title="Your list is saved on the server">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : sl.changes ? sl.changes + ' unsaved' : 'Hi, ' + (profile.first_name || 'there')}</span>}
           {account && <button id="accountBtn" onClick={() => setOpen('account')} title={'Signed in as ' + account.email}>Account</button>}
           {/* V78: after 'Login as admin' the Admin button (lock / delete accounts) sits beside Log out */}
           {admin && <><button id="adminBtn" onClick={() => setOpen('admin')}>Admin</button>{' '}</>}
-          {config.hosted && <button id="logoutBtn" onClick={logout}>Log out</button>}
+          {config.hosted && <button id="logoutBtn" onClick={requestLogout}>Log out</button>}
         </div>
       </div>
 
@@ -194,12 +225,17 @@ export default function App({ account = null, admin = false }) {
       {legacy.length > 0 && <div className="card" id="legacyBox" role="status">
         <b>This browser still has {legacy.length} SIP line(s) saved from before accounts.</b>
         <p style={{ margin: '6px 0 10px' }}>Import them into your account so they are kept on the server and you can open them on any device.</p>
-        <div className="bar"><button id="legacyImport" className="b-purple" onClick={importLegacy}>Import them into my account</button>
+        <div className="bar"><button id="legacyImport" onClick={importLegacy}>Import them into my account</button>
           <button id="legacyLater" onClick={() => setLegacy([])}>Not now</button></div></div>}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>2. SIPs to calculate</h2>
-        <SipList entries={entries} change={change} clear={clear} status={status} say={setStatus} panel={panel} setPanel={setPanel}
+        {/* V83: the title, and at the very top right the button that saves the list into the account (accounts only; greyed out while nothing differs) */}
+        <div className="bar" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 0 }}>
+          <h2 style={{ margin: 0 }}>2. SIPs to calculate</h2>
+          {account && <button id="updateDb" disabled={!sl.changes || sl.state === 'saving'} onClick={updateDb}
+            title={sl.changes ? 'Save these changes in your account (the database)' : 'Everything on screen is already saved in your account'}>{sl.state === 'saving' ? 'Saving…' : 'Update my saved list' + (sl.changes ? ' (' + sl.changes + ')' : '')}</button>}
+        </div>
+        <SipList unsaved={sl.changed} entries={entries} change={change} clear={clear} status={status} say={setStatus} panel={panel} setPanel={setPanel}
           hasResults={!!calc.data} next={nextNote} openFinder={openFinder} controls={<>
             <button className="primary" onClick={() => calc.calculate()}>Calculate</button>
             <button onClick={() => calc.calculate(true)} title="Fetch the latest NAVs again and update every number">Refresh NAVs</button>
@@ -227,6 +263,10 @@ export default function App({ account = null, admin = false }) {
 
       {open === 'recalc' && <DateChangesWindow entries={entriesRef.current} onClose={close} />}
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}
+      {notice === 'saved' && <SavedNotice onClose={() => setNotice(null)} />}
+      {logoutAsk && <LogoutAsk changes={sl.changes} busy={sl.state === 'saving'} onYes={logoutYes} onNo={logout} onCancel={() => setLogoutAsk(false)} />}
+      {logoutSaved && <SavedNotice onClose={logout} onExport={exportList} onLogout={logout} />}
+      {importAsk && <ImportAsk onYes={() => { const l = importAsk; setImportAsk(null); applyImport(l); }} onNo={() => setImportAsk(null)} />}
       {open === 'sites' && <SitesWindow onClose={close} />}
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}
