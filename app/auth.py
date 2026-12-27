@@ -133,7 +133,7 @@ VERSION = ""      # set by main.py
 # Common page frame: logo, the given body, the red disclaimer and the version number. Never cached.
 def _shell(title: str, body: str) -> HTMLResponse:
     return HTMLResponse(f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SIP Calculator - {title}</title>{_STYLE}</head><body><img class="logo" src="/static/logo.png" alt="Mind of SIP by gdg">{body}<div class="disc">'Mind of SIP by gdg' is for information and tracking only, not investment advice. Figures are estimates from public NAV data and can differ from fund statements.</div><div class="ver">{escape(VERSION)}</div></body></html>""", headers={"Cache-Control": "no-store"})
+<title>SIP Calculator - {title}</title><link rel="icon" type="image/png" href="/static/favicon.png"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png">{_STYLE}</head><body><img class="logo" src="/static/logo.png" alt="Mind of SIP by gdg">{body}<div class="disc">'Mind of SIP by gdg' is for information and tracking only, not investment advice. Figures are estimates from public NAV data and can differ from fund statements.</div><div class="ver">{escape(VERSION)}</div></body></html>""", headers={"Cache-Control": "no-store"})
 
 
 # A one-line message above the form: green for good news, red for errors. The text is HTML-escaped.
@@ -172,7 +172,7 @@ def install(app):
     # Runs before every request: a few public paths and anyone with a valid cookie pass; API calls get 401, pages are redirected to /login.
     async def gate(request: Request, call_next):
         path = request.url.path
-        if path in ("/login", "/change-password", "/api/health", "/static/logo.png") or valid_token(request.cookies.get(COOKIE)):
+        if path in ("/login", "/change-password", "/api/health", "/static/logo.png", "/static/favicon.png", "/static/apple-touch-icon.png", "/favicon.ico") or valid_token(request.cookies.get(COOKIE)):
             return await call_next(request)
         if path.startswith("/api/"):
             return JSONResponse({"detail": "Please sign in."}, status_code=401)
