@@ -29,7 +29,7 @@ if ACCOUNTS:
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V86"
+VERSION = "V87"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # The shared-password gate (login page + a check that every request is signed in). Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -166,6 +166,12 @@ def shutdown(request: Request):
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+# V87: the tab icon. Browsers ask for /favicon.ico on their own (also on the sign-in screen), so it has its own address; the files live in app/static.
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(STATIC / "favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
 
 
 # The page itself. The one and only front end is the React build from the frontend/ folder (built files in app/static/react; run

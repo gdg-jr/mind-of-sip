@@ -141,3 +141,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5 / reload on the phone). No database change. Check on a phone in portrait: each SIP card shows its number at the top left and the gear at the top right.
 
+## Updating to V87
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. Browsers keep tab icons for a long time: if the old icon still shows, close the tab and open it again (or clear the site's data) after the update.
+

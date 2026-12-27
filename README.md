@@ -558,3 +558,8 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - Checked at 360, 390 and 430 px wide (no sideways scroll). Test: `ui77.py`. CSS only plus two class names (`hdrright`, `brandcol`); no database change.
 - The move to normalised tables is now **V87** (not started).
 
+## V87: browser tab icon
+
+- The green "bars" tile of the logo is now the tab icon (and the icon when the page is added to a phone's home screen). Files in `app/static/`: `favicon.png` (64 px, rounded transparent corners), `favicon.ico` (16/32/48/64), `apple-touch-icon.png` (180 px, solid background for iOS). `/favicon.ico` has its own route in `app/main.py`; the three files are open without signing in (the sign-in screen shows the icon too), also in the older shared-password page (`app/auth.py`). Linked from `frontend/index.html`. Test: `test_favicon.py`. No database change.
+- The move to normalised tables is now **V88** (not started).
+
