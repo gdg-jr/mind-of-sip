@@ -125,3 +125,7 @@ No database change. Standard update (back up, `scp -r` the folder with no `.pem`
 
 Same steps as every update (backup first: `sudo /usr/local/bin/sip-backup`; copy the folder with `scp`; on the server `sudo bash deploy/update.sh`; Ctrl+F5 and check the header says V83). No database change; do not run `setup-db.sh`. After the update, sign in, change a line: its number blinks green and **Update my saved list** lights up.
 
+## Updating to V83.1
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. Check: the tab reads "<your first name>'s portfolio" once you are signed in.
+

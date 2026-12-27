@@ -532,3 +532,8 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - Close/reload with unsaved changes: the browser warns. Local copy and shared-password guests have no database, so nothing changes there.
 - **Delete account** (admin) removes the user's list rows first, then the account (checked by `ui74.py`); **lock/unlock** leaves the list alone.
 - Code: `frontend/src/useServerList.js` (manual save, diff against the saved list, overwrite on 409), `entries.js` (`signature`, `diffLists`), `components/SaveWindows.jsx` (the three pop-ups). No database change.
+
+## V83.1: browser tab title
+
+- Signed in: **<first name>'s portfolio** (falls back to the username, then "My portfolio"; follows a name change in the Account window at once). Admin: **mindOfSIP admin**. Sign-in screen, own PC and shared-password guest: **Mind of SIP** (was "SIP Calculator (React preview)"). Set in `App.jsx` (an effect on `document.title`) and `frontend/index.html`. No other change, no database change.
+
