@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-// The shared frame of the pop-up windows: a dark layer over the page and a centred card with a title and a Close button.
+// The shared frame of the pop-up windows: a dark layer over the page and a centred card with a title and a red cross (X) button that closes it (V78; it was a text 'Close' button; the accessible name is still 'Close').
 // Clicking the dark layer or pressing Escape closes it (as on the old classic page (retired in V69)). 'id' keeps the ids the shared CSS expects
 // (#holmodal, #guidemodal, #projmodal in styles.css).
 export default function Modal({ id, label, title, titleId, maxWidth, maxHeight, onClose, children }) {
@@ -19,7 +19,7 @@ export default function Modal({ id, label, title, titleId, maxWidth, maxHeight, 
         style={{ background: 'var(--surface)', boxShadow: '0 10px 30px rgba(0,0,0,.35)', maxWidth, width: 'calc(100% - 24px)', '--mh': maxHeight || '90vh', overflow: 'auto', margin: 0 }}>
         <div className="bar" style={{ justifyContent: 'space-between', alignItems: 'baseline', marginTop: 0 }}>
           <h2 style={{ margin: 0 }} id={titleId}>{title}</h2>
-          <button className="primary" onClick={onClose}>Close</button>
+          <button className="xclose" aria-label="Close" title="Close" onClick={onClose}>✕</button>
         </div>
         {children}
       </div>

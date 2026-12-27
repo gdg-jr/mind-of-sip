@@ -37,8 +37,8 @@ function Root() {
       const me = await realFetch('/api/auth/me');
       if (me.status === 401) { setSt({ phase: 'signin', cfg }); return; }
       if (!me.ok) throw new Error('server said ' + me.status);
-      const { email, guest, first_name, last_name, username } = await me.json();
-      if (guest) { setSt({ phase: 'local' }); return; }     // signed in with the shared password: no account, the list stays in this browser
+      const { email, admin, first_name, last_name, username } = await me.json();
+      if (admin) { setSt({ phase: 'local', admin: true }); return; }     // 'Login as admin' (the shared password): no account, the list stays in this browser
       const l = await realFetch('/api/list');
       if (!l.ok) throw new Error('server said ' + l.status);
       const { version, entries } = await l.json();
@@ -50,7 +50,7 @@ function Root() {
   if (st.phase === 'loading') return <p className="muted" style={{ textAlign: 'center', marginTop: '20vh' }}>Loading…</p>;
   if (st.phase === 'error') return <div style={{ textAlign: 'center', marginTop: '18vh' }}><p>Could not reach the server ({st.msg}).</p><button className="primary" onClick={() => { setSt({ phase: 'loading' }); load(); }}>Try again</button></div>;
   if (st.phase === 'signin') return <AuthScreen cfg={st.cfg} onDone={() => { setSt({ phase: 'loading' }); load(); }} />;
-  return <App account={st.phase === 'ready' ? st.account : null} />;
+  return <App account={st.phase === 'ready' ? st.account : null} admin={!!st.admin} />;
 }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><Root /></React.StrictMode>);

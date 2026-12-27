@@ -52,6 +52,9 @@ class User(Base):
     # V77: asked at sign-up; the header greets the person by first name. Empty for accounts made before V77 (they can add them in the Account window).
     first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # V78: set by the admin ('Lock account'). A locked account cannot sign in and any browser already signed in to it is signed out at its next call.
+    # Nothing is deleted: the list stays, and unlocking brings the account back as it was.
+    is_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("0"))
     # "scrypt$n$r$p$salt$hash" (see accounts.hash_password). Never the password itself.
     pw_hash: Mapped[str] = mapped_column(String(300), nullable=False)
     # Goes up by one on every password change; every login cookie carries the number it was issued with, so old cookies stop working.
@@ -200,12 +203,14 @@ def init(url: str | None = None) -> None:
 
 def _upgrade(engine) -> None:
     """Changes to tables that already exist (create_all never alters a table). Each step first checks whether it is already done, so this is safe on every start.
-    V77: users.username, users.first_name, users.last_name, and the unique index on username."""
+    V77: users.username, users.first_name, users.last_name, and the unique index on username.  V78: users.is_locked."""
     cols = {c["name"] for c in inspect(engine).get_columns("users")}
     with engine.begin() as conn:
         for name, ddl in (("username", "VARCHAR(50)"), ("first_name", "VARCHAR(100)"), ("last_name", "VARCHAR(100)")):
             if name not in cols:
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl} NULL"))
+        if "is_locked" not in cols:       # existing accounts all start unlocked
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_locked BOOLEAN NOT NULL DEFAULT 0"))
     if "ux_users_username" not in {i["name"] for i in inspect(engine).get_indexes("users")}:
         with engine.begin() as conn:
             conn.execute(text("CREATE UNIQUE INDEX ux_users_username ON users (username)"))
@@ -293,6 +298,27 @@ def delete_user(uid: int) -> None:
     with session() as s:
         s.execute(delete(SipRow).where(SipRow.user_id == uid))
         s.execute(delete(User).where(User.id == uid))
+
+
+# ---- admin (V78): look at the accounts, lock / unlock one, delete one ----
+def admin_list():
+    """Every account for the admin window: no password hashes and no list contents, only who they are and whether they are locked."""
+    with session() as s:
+        rows = s.execute(select(User).order_by(User.id)).scalars().all()
+        counts = dict(s.execute(select(SipRow.user_id, func.count()).group_by(SipRow.user_id)).all())
+        return [{"id": u.id, "username": u.username, "first_name": u.first_name, "last_name": u.last_name, "email": u.email, "is_locked": bool(u.is_locked),
+                 "created_at": u.created_at.strftime("%Y-%m-%d") if u.created_at else None,
+                 "last_login": u.last_login.strftime("%Y-%m-%d %H:%M") if u.last_login else None, "lines": counts.get(u.id, 0)} for u in rows]
+
+
+def set_locked(uid: int, locked: bool) -> bool:
+    """Lock or unlock an account. False when there is no such account."""
+    with session() as s:
+        u = s.get(User, uid)
+        if not u:
+            return False
+        u.is_locked = bool(locked)
+        return True
 
 
 def all_users():

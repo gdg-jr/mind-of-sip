@@ -14,10 +14,10 @@ Settings (environment variables; on the server they live in /etc/sip.env):
   SIP_SECRET         long random text that signs the login cookie (the setup script makes one)
   SIP_COOKIE_SECURE  1 when the site is served over HTTPS (the setup script sets it)
 
-Shared password (kept from before accounts): when SIP_PASSWORD is also set (it normally is on the hosted site) the sign-in screen offers the old
-password-only sign-in as its DEFAULT, with links to 'Sign in with an email' and 'Create a new account'. It is a guest session: it belongs to no account, the
-SIP list stays in that browser only (exactly like before accounts existed) and nothing is saved on the server. Its token carries "g": 1 and the id 0.
-Changing the shared password (deploy/change-password.sh) ends all guest sessions, like it ended all logins before.
+Admin (V78; the shared password of before accounts): when SIP_PASSWORD is also set (it normally is on the hosted site) the sign-in screen has a
+'Login as admin' link that asks for that password only. It opens an ADMIN session: it belongs to no account (the SIP list stays in that browser, nothing of it
+is saved on the server) and it may use the /api/admin/ calls: see the accounts, lock / unlock one, delete one. Its token carries "g": 1 and the id 0.
+Changing the shared password (deploy/change-password.sh) ends all admin sessions. Normal accounts get 403 on /api/admin/.
 
 How a login works: the browser gets a cookie holding a signed token (a JWT) with the account number, an expiry (30 days) and the account's
 password counter. The cookie is HttpOnly (page scripts cannot read it) and SameSite=Lax (other websites cannot make it travel with their requests).
@@ -143,7 +143,7 @@ def read_token(tok: str | None):
         return None
 
 
-# ---- guest (shared password) tokens: no account behind them, so uid 0 ----
+# ---- admin (shared password) tokens: no account behind them, so uid 0. (Called 'guest' in V76/V77 and still named so in the code.) ----
 def _guest_gen() -> str:
     """Marker of the current shared password (auth.py changes it whenever the password is changed), so a changed password ends every guest session."""
     return auth._stored["gen"] if auth._stored else ""
@@ -169,14 +169,14 @@ def _set_cookie(resp, uid: int, pv: int):
 
 
 def _current_uid(tok: str | None):
-    """The account behind this cookie, or None (0 = a guest who used the shared password, with no account). Also fails when the password was changed or the account deleted since the cookie was issued."""
+    """The account behind this cookie, or None (0 = the admin, who used the shared password and has no account). Also fails when the password was changed or the account deleted since the cookie was issued."""
     if is_guest_token(tok):
         return 0
     t = read_token(tok)
     if not t:
         return None
     u = db.get_by_id(t[0])
-    return u.id if u and u.pw_version == t[1] else None
+    return u.id if u and u.pw_version == t[1] and not u.is_locked else None      # a locked account is signed out at once
 
 
 # ---- slowing down guessing and sign-up floods (in memory: one server process, which is how this app runs) ----
@@ -222,6 +222,10 @@ class Cred(BaseModel):
     username: str = ""
 
 
+class LockIn(BaseModel):
+    locked: bool
+
+
 class ProfileIn(BaseModel):
     first_name: str
     last_name: str
@@ -263,7 +267,9 @@ def install(app, entry_cls=None):
             if request.state.uid is None and path not in PUBLIC_API:
                 return _err(401, "Please sign in.")
             if request.state.uid == 0 and path in ACCOUNT_ONLY:
-                return _err(403, "This needs an account. You are signed in with the shared password, so your list stays in this browser.")
+                return _err(403, "This needs an account. You are signed in as admin, so your list stays in this browser.")
+            if path.startswith("/api/admin/") and request.state.uid != 0:
+                return _err(403, "Only the admin can do this.")
         resp = await call_next(request)
         # Basic hardening for a site anyone can reach: no content-type guessing, no framing by other sites, no referrer leaks.
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -305,10 +311,8 @@ def install(app, entry_cls=None):
             if db.get_by_username(uname):
                 return _err(409, "That username is already taken. Please choose another.")
             return _err(409, "That email is already registered. Please sign in instead.")
-        db.touch_login(u.id)
-        resp = JSONResponse({"email": u.email})
-        _set_cookie(resp, u.id, u.pw_version)
-        return resp
+        # V78: the new account is NOT signed in: the page goes back to the sign-in screen and the person signs in with the new details.
+        return JSONResponse({"email": u.email, "username": u.username})
 
     @app.post("/api/auth/login")
     def login(request: Request, c: Cred):
@@ -323,23 +327,25 @@ def install(app, entry_cls=None):
         if not (u and ok):
             LIMIT.add("fail:" + ip); LIMIT.add("fail:" + ident)
             return _err(401, "Wrong username, email or password.")
+        if u.is_locked:         # only said once the password was right, so it does not reveal which accounts exist
+            return _err(403, "This account is locked. Please contact the site owner.")
         db.touch_login(u.id)
         resp = JSONResponse({"email": u.email})
         _set_cookie(resp, u.id, u.pw_version)
         return resp
 
-    # The old password-only sign-in (guest session, see the header). Same wrong-password limits as the email sign-in.
+    # 'Login as admin': the shared password only (see the header). Same wrong-password limits as the email sign-in.
     @app.post("/api/auth/shared")
     def shared_login(request: Request, c: PwOnly):
         if not auth.ENABLED:
-            return _err(404, "The shared password is not switched on for this site.")
+            return _err(404, "Admin login is not switched on for this site.")
         ip = _ip(request)
         if LIMIT.count("fail:" + ip, FAIL_WINDOW) >= 20:
             return _err(429, "Too many wrong attempts. Please wait a few minutes.")
         if not auth.check_password(c.password):
             LIMIT.add("fail:" + ip)
             return _err(401, "Wrong password.")
-        resp = JSONResponse({"guest": True})
+        resp = JSONResponse({"admin": True, "guest": True})
         resp.set_cookie(COOKIE, make_guest_token(), max_age=DAYS * 86400, httponly=True, samesite="lax", secure=SECURE, path="/")
         return resp
 
@@ -355,7 +361,7 @@ def install(app, entry_cls=None):
         if request.state.uid is None:
             return _err(401, "Please sign in.")
         if request.state.uid == 0:
-            return {"email": None, "guest": True}
+            return {"email": None, "admin": True, "guest": True}
         u = db.get_by_id(request.state.uid)
         return {"email": u.email, "username": u.username, "first_name": u.first_name, "last_name": u.last_name}
 
@@ -393,19 +399,23 @@ def install(app, entry_cls=None):
         return resp
 
     # Delete my account and all my saved lines for good.
-    @app.post("/api/auth/delete-account")
-    def delete_account(request: Request, c: PwOnly):
-        u = db.get_by_id(request.state.uid)
-        ip = _ip(request)
-        if LIMIT.count("fail:" + ip, FAIL_WINDOW) >= 20 or LIMIT.count("fail:" + u.email, FAIL_WINDOW) >= 5:
-            return _err(429, "Too many wrong attempts. Please wait a few minutes.")
-        if not verify_password(c.password, u.pw_hash):
-            LIMIT.add("fail:" + ip); LIMIT.add("fail:" + u.email)
-            return _err(400, "The password is wrong.")
-        db.delete_user(u.id)
-        resp = JSONResponse({"ok": True})
-        resp.delete_cookie(COOKIE, path="/")
-        return resp
+    # ---- admin (V78): only a 'Login as admin' session gets through the gate to these (see the gate above) ----
+    @app.get("/api/admin/users")
+    def admin_users():
+        return {"users": db.admin_list()}
+
+    @app.post("/api/admin/users/{uid}/lock")
+    def admin_lock(uid: int, body: LockIn):
+        if not db.set_locked(uid, body.locked):
+            return _err(404, "No such account.")
+        return {"id": uid, "is_locked": body.locked}
+
+    @app.delete("/api/admin/users/{uid}")
+    def admin_delete(uid: int):
+        if not db.get_by_id(uid):
+            return _err(404, "No such account.")
+        db.delete_user(uid)
+        return {"deleted": uid}
 
     # ---- the saved SIP list ----
     @app.get("/api/list")
@@ -435,4 +445,4 @@ def install(app, entry_cls=None):
 # Paths that work without a login (the gate above lets them through).
 PUBLIC_API = {"/api/config", "/api/health", "/api/auth/signup", "/api/auth/login", "/api/auth/shared", "/api/auth/logout", "/api/auth/me"}
 # Calls that only make sense with an account (a shared-password guest has none).
-ACCOUNT_ONLY = {"/api/list", "/api/auth/password", "/api/auth/delete-account", "/api/auth/profile"}
+ACCOUNT_ONLY = {"/api/list", "/api/auth/password", "/api/auth/profile"}

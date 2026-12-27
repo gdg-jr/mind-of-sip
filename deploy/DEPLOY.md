@@ -98,3 +98,9 @@ V77 adds `users.username`, `first_name` and `last_name`, and seven empty tables 
 The database is upgraded by the app itself at its first start (adds only what is missing, drops nothing). As a habit, take a backup first: `sudo /usr/local/bin/sip-backup`.
 Accounts made before V77 keep working with their email. After signing in, open **Account** and fill in "Your name and username": the header then says "Hi, <first name>" and the username can be used to sign in.
 In MySQL Workbench, refresh the `sip` schema: the new tables appear next to `users` and `sip_rows`.
+
+
+### Updating to V78 (admin, lock, new sign-in flow)
+Usual update: `scp` the folder, then `sudo bash deploy/update.sh`. **Do not run `setup-db.sh` again.** Take a backup first if you like: `sudo /usr/local/bin/sip-backup`.
+The app adds the column `users.is_locked` by itself at its first start (all accounts start unlocked).
+"Login as admin" uses the shared password in `/etc/sip.env` (`SIP_PASSWORD`) or the one set with `deploy/change-password.sh`. Choose a long one: it can lock and delete every account.

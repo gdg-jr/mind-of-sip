@@ -74,7 +74,7 @@ export default function GuideWindow({ onClose }) {
       <li>NAVs come from MFApi.in, a free public source. Your fund statement is the final word if a number differs.</li>
     </ul></details>
     <details><summary>Top of the page</summary><ul className="guide">
-      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site) or <b>Close app</b> (local copy). On a site with accounts, <b>Account</b> next to it opens your account window (your name and username, change password, delete account), and the small <b>Hi, your name</b> note shows that you are signed in and your list is stored on the server (it changes to <b>Saving…</b> or <b>Not saved</b> when that is the case). The version number next to the title tells you which release you are on.</li>
+      <li><b>Bright / Dark slider</b>: any shade in between. <b>Log out</b> (hosted site; the admin also has an <b>Admin</b> button there to lock or delete accounts) or <b>Close app</b> (local copy). On a site with accounts, <b>Account</b> next to it opens your account window (your name and username, change password), and the small <b>Hi, your name</b> note shows that you are signed in and your list is stored on the server (it changes to <b>Saving…</b> or <b>Not saved</b> when that is the case). The version number next to the title tells you which release you are on.</li>
       <li>Your list is remembered in this browser, but signing in again starts with an empty list.</li>
     </ul></details>
     <details><summary>Good to know</summary><ul className="guide">
