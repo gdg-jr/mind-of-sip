@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import InstLink from './InstLink.jsx';
 
 // The FIND FUND NAME page: browse the whole fund list by words and institution, 20 per page, and pick one to fill a fund-name box.
 // Port of openFinder / fdGo / fdInstFill of the old classic page (retired in V69). It takes over the whole page while 'open' (the main page stays mounted but hidden,
@@ -120,7 +121,7 @@ export default function FundFinder({ open, onClose }) {
         </div>
         <p className="muted" id="fd_count" style={{ margin: '8px 0' }}>{msg}</p>
         <div id="fd_list">{d && d.items.map((f) => (
-          <div className="fd-item" key={f.schemeCode}><div><div className="fd-name"><Hl text={f.schemeName} words={fq} /></div><div className="muted">{f.institution} · code {f.schemeCode}</div></div>
+          <div className="fd-item" key={f.schemeCode}><div><div className="fd-name"><Hl text={f.schemeName} words={fq} /></div><div className="muted"><InstLink name={f.institution} /> · code {f.schemeCode}</div></div>
             <button className="b-green" onClick={() => onClose(f.schemeName)}>Select</button></div>))}</div>
         <div className="bar" id="fd_pager" style={{ justifyContent: 'center', marginTop: 12 }}>{pager()}</div>
       </div>

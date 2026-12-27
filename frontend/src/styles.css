@@ -175,3 +175,6 @@
 
 /* V79: typed words highlighted inside fund and institution names (Find fund name) */
 mark.fd-hl { background: #f5c518; color: #111; border-radius: 3px; padding: 0 2px; }
+
+/* V80: small "official site" link after an institution name */
+a.inst-site { font-size: 11px; margin-left: 4px; white-space: nowrap; }

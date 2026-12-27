@@ -1,4 +1,5 @@
 import ViewSelects from './ViewSelects.jsx';
+import InstLink from './InstLink.jsx';
 import { UpdatedLine, downloadExport } from './Results.jsx';
 import { Tw } from './Tables.jsx';
 import { inr, fmtDay } from '../format.js';
@@ -27,7 +28,7 @@ export default function SipInfo({ data, view, setView, order }) {
           const nxt = r.next_sip_date ? (r.next_sip_due && r.next_sip_due !== r.next_sip_date
             ? <span title={`Due ${fmtDay(r.next_sip_due)}${r.next_sip_why ? ' (' + r.next_sip_why + ')' : ''}, so the next trading day.`}>{fmtDay(r.next_sip_date)}*</span> : fmtDay(r.next_sip_date)) : dash;
           const tot = r.total_sips == null ? dash : <>{r.total_sips}{r.planned_sips != null && <> <span className="muted">of {r.planned_sips}</span></>}</>;
-          return <tr key={r.id}><td>{r.row}</td><td>{r.matched_fund}</td><td>{r.institution}</td><td>{r.status === 'Active' ? <span className="live">Active</span> : r.status}</td>
+          return <tr key={r.id}><td>{r.row}</td><td>{r.matched_fund}</td><td><InstLink name={r.institution} /></td><td>{r.status === 'Active' ? <span className="live">Active</span> : r.status}</td>
             <td>{r.sip_amount == null ? dash : inr(r.sip_amount)}</td><td>{r.first_sip_date ? fmtDay(r.first_sip_date) : dash}</td><td>{r.last_sip_date ? fmtDay(r.last_sip_date) : dash}</td><td>{nxt}</td><td>{tot}</td></tr>;
         })}
       </tbody></table></Tw>

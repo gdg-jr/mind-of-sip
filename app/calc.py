@@ -87,7 +87,9 @@ def _suggest(q: str, limit: int):
 
 
 # ---------------------------------------------------------------- the full fund list (the "Find fund name" page)
+import json
 import math
+import re
 import threading
 from collections import Counter
 
@@ -116,6 +118,38 @@ _AMC_PREFIXES = {
     "WhiteOak Capital Mutual Fund": ["whiteoak"], "360 ONE Mutual Fund": ["360 one", "iifl"],
     "Zerodha Mutual Fund": ["zerodha"], "Choice Mutual Fund": ["choice"],
 }
+# ---- V80: official website of each fund house -------------------------------------------------------------------------------------
+# app/amc_sites.json holds institution -> official address (only confirmed ones). The two name systems in the app (names worked out from the
+# fund name, and MFApi's own 'fund house' text of a SIP row) differ a little ('PPFAS Mutual Fund' vs 'Parag Parikh Mutual Fund'), so every
+# name is reduced to a plain key (lower case, no 'mutual fund', letters and digits only) and the file lists aliases for the odd ones.
+def _site_key(name: str) -> str:
+    n = (name or "").lower().replace("mutual fund", " ").replace("mutual funds", " ")
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+def _load_sites() -> dict:
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "amc_sites.json"), encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for name, v in raw.items():
+        if name.startswith("_") or not isinstance(v, dict) or not str(v.get("url", "")).startswith("https://"):
+            continue
+        for n in [name] + list(v.get("aliases") or []):
+            out[_site_key(n)] = v["url"]
+    return out
+
+
+AMC_SITES = _load_sites()      # simple key -> address; the front end asks for it once (/api/amc-sites)
+
+
+def amc_site(name: str):
+    """Official address of a fund house, or None when it is not in the file."""
+    return AMC_SITES.get(_site_key(name))
+
+
 # Label for funds whose name matches none of the prefixes above.
 OTHER_INSTITUTION = "Other (not recognised from the name)"
 # Every prefix with its institution, longest first, so 'baroda bnp paribas' is tried before 'baroda'.

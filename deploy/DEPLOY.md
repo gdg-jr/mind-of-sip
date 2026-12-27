@@ -108,3 +108,7 @@ The app adds the column `users.is_locked` by itself at its first start (all acco
 ## Updating to V79
 
 Front end only (no database change). Standard update: back up, `scp -r` the folder (no `.pem` inside), `sudo bash deploy/update.sh`, Ctrl+F5, check the header says V79.
+
+## Updating to V80
+
+No database change. Standard update (back up, `scp -r` the folder with no `.pem` inside, `sudo bash deploy/update.sh`, Ctrl+F5, header says V80).
