@@ -1,0 +1,23 @@
+{
+  "_comment": "V80: official website of each fund house (institution). Only addresses confirmed on 26 Dec 2026 from the fund house's own site or its own SEBI documents are listed; a fund house missing here simply shows no link. To add or fix one, edit this file (key = institution name, 'url' = address, 'aliases' = other names MFApi may use for it).",
+  "HDFC Mutual Fund": {"url": "https://www.hdfcfund.com"},
+  "SBI Mutual Fund": {"url": "https://www.sbimf.com"},
+  "ICICI Prudential Mutual Fund": {"url": "https://www.icicipruamc.com"},
+  "Axis Mutual Fund": {"url": "https://www.axismf.com"},
+  "Nippon India Mutual Fund": {"url": "https://mf.nipponindiaim.com", "aliases": ["Reliance Mutual Fund"]},
+  "Kotak Mutual Fund": {"url": "https://www.kotakmf.com", "aliases": ["Kotak Mahindra Mutual Fund"]},
+  "Aditya Birla Sun Life Mutual Fund": {"url": "https://mutualfund.adityabirlacapital.com", "aliases": ["Birla Sun Life Mutual Fund"]},
+  "UTI Mutual Fund": {"url": "https://www.utimf.com"},
+  "Tata Mutual Fund": {"url": "https://www.tatamutualfund.com"},
+  "DSP Mutual Fund": {"url": "https://www.dspim.com", "aliases": ["DSP BlackRock Mutual Fund"]},
+  "Mirae Asset Mutual Fund": {"url": "https://www.miraeassetmf.co.in"},
+  "Parag Parikh Mutual Fund": {"url": "https://amc.ppfas.com", "aliases": ["PPFAS Mutual Fund"]},
+  "Bandhan Mutual Fund": {"url": "https://bandhanmutual.com", "aliases": ["IDFC Mutual Fund"]},
+  "Franklin Templeton Mutual Fund": {"url": "https://www.franklintempletonindia.com"},
+  "Motilal Oswal Mutual Fund": {"url": "https://www.motilaloswalmf.com"},
+  "Canara Robeco Mutual Fund": {"url": "https://www.canararobeco.com"},
+  "Sundaram Mutual Fund": {"url": "https://www.sundarammutual.com"},
+  "Invesco Mutual Fund": {"url": "https://www.invescomutualfund.com"},
+  "HSBC Mutual Fund": {"url": "https://www.assetmanagement.hsbc.co.in/en/mutual-funds"},
+  "Edelweiss Mutual Fund": {"url": "https://www.edelweissmf.com"}
+}

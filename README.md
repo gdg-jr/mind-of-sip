@@ -497,3 +497,11 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Typed words are highlighted** (yellow `mark.fd-hl`) in every fund name, and in the institution list while you type in the Institution box (`Hl` helper in `FundFinder.jsx`).
 - **A complete institution name typed or pasted into the Institution box counts as picked.** Before, the box looked filled in but nothing was filtered until a line was clicked (or Enter pressed), so the full list stayed on screen.
 - Test: `ui71.py`.
+
+## V80: official website of each fund house
+
+- **"official site ↗" link** after an institution name in Find fund name (every row), the SIP list (under the fund name) and SIP Info. It opens the fund house's own website in a new tab (`InstLink.jsx`, shared by those three places).
+- **Where the addresses live:** `app/amc_sites.json` (institution name -> `url`, optional `aliases`). Only addresses confirmed from the fund house's own site or its own SEBI documents are listed (20 fund houses at 26 Dec 2026); a fund house that is not in the file simply shows its plain name. To add or fix one, edit the file and redeploy; no code change is needed.
+- **Matching the names:** the app has two name systems (the institution worked out from a fund name, and MFApi's own "fund house" text of a SIP row, e.g. `PPFAS Mutual Fund` vs `Parag Parikh Mutual Fund`). Both are reduced to a plain key (lower case, without "mutual fund", letters and digits only; `calc._site_key` on the server, the same reduction in `InstLink.jsx`), and `aliases` in the file cover the odd ones (PPFAS, Kotak Mahindra, IDFC -> Bandhan, Reliance -> Nippon, Birla Sun Life, DSP BlackRock).
+- **Server:** `GET /api/amc-sites` returns `{sites: {key: url}}`; the page fetches it once and shares it.
+- Tests: `test_sites.py` (file and matching), `ui72.py` (links in Find fund name, no link for unknown houses).

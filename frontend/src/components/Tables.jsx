@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import InstLink from './InstLink.jsx';
 import { inr, sgn, cls } from '../format.js';
 import { todayStr } from '../entries.js';
 import { stat, typeLabel, PERF_COLS, inOrder } from '../calc.js';
@@ -62,7 +63,7 @@ export function RowTable({ rows, order, setOrder, dragRef }) {
             <button className="mv" onClick={() => move(s.id, -1)} title="Move up" aria-label="Move up">▲</button>
             <button className="mv" onClick={() => move(s.id, 1)} title="Move down" aria-label="Move down">▼</button></div></td>
           {s.error ? <><td>{s.fund_input}</td><td colSpan={8} className="neg">{s.error}</td></> : <>
-            <td>{s.matched_fund}<br /><span className="muted">{s.institution} · {s.installments} installments{s.end_date ? ' · ends ' + s.end_date : ''}</span><Moves s={s} /></td>
+            <td>{s.matched_fund}<br /><span className="muted"><InstLink name={s.institution} /> · {s.installments} installments{s.end_date ? ' · ends ' + s.end_date : ''}</span><Moves s={s} /></td>
             <td style={{ textAlign: 'right' }}>{stat(s)}</td>
             <td className={s.active_sip ? 'live' : 'muted'}>{s.active_sip ? '● Yes' : 'No'}</td><NumCells s={s} /></>}
         </tr>))}
