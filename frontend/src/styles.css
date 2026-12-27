@@ -26,6 +26,7 @@
   input.name { width: 300px; }
   button { padding: 8px 14px; border: 1px solid var(--border); background: var(--btn); color: var(--text); border-radius: 6px; cursor: pointer; }
   /* V76: faded logo behind the sign-in screen, the same background the old login page had */
+  .authver { position: fixed; left: 14px; bottom: 10px; font-size: 12px; color: #777; }
   .authbg { position: fixed; inset: 0; z-index: -1; background: url(/static/logo.png) center/cover no-repeat; opacity: .07; pointer-events: none; }
   /* V78: the red cross that closes every pop-up window (Modal.jsx) */
   button.xclose { background: transparent; border: 1px solid transparent; color: #d93025; font-size: 22px; line-height: 1; font-weight: 700; padding: 4px 10px; border-radius: 6px; }

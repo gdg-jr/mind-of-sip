@@ -563,3 +563,8 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - The green "bars" tile of the logo is now the tab icon (and the icon when the page is added to a phone's home screen). Files in `app/static/`: `favicon.png` (64 px, rounded transparent corners), `favicon.ico` (16/32/48/64), `apple-touch-icon.png` (180 px, solid background for iOS). `/favicon.ico` has its own route in `app/main.py`; the three files are open without signing in (the sign-in screen shows the icon too), also in the older shared-password page (`app/auth.py`). Linked from `frontend/index.html`. Test: `test_favicon.py`. No database change.
 - The move to normalised tables is now **V88** (not started).
 
+## V88: version label on the login screen
+
+- The version (e.g. V88) now sits **fixed at the bottom left** of the login screen in every case: Sign in, Create your account and Admin login, as on the old login page. Before, it was inside the form under the title and missing on the admin login. `AuthScreen.jsx` (`#au_ver`) and `styles.css` (`.authver`). Test: `ui78.py`. No database change.
+- The move to normalised tables is now **V89** (not started).
+
