@@ -537,3 +537,9 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 
 - Signed in: **<first name>'s portfolio** (falls back to the username, then "My portfolio"; follows a name change in the Account window at once). Admin: **mindOfSIP admin**. Sign-in screen, own PC and shared-password guest: **Mind of SIP** (was "SIP Calculator (React preview)"). Set in `App.jsx` (an effect on `document.title`) and `frontend/index.html`. No other change, no database change.
 
+## V84: Find fund name no longer lists a fund twice
+
+- **Cause:** MFApi's answer can contain the same fund (same scheme code) twice inside one page. The loader in `calc._fetch_all_schemes` checked its "already seen" list only before adding a page, so repeats within a page got through and showed up as two identical rows in Find fund name, with or without a keyword.
+- **Fix:** the list is de-duplicated row by row, by scheme code compared as text. The "out of N in the source" figure drops a little accordingly. Test: `test_dedupe.py`.
+- The move to normalised tables, planned earlier as V84, is now **V85** (not started).
+

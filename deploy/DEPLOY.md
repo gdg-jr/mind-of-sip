@@ -129,3 +129,7 @@ Same steps as every update (backup first: `sudo /usr/local/bin/sip-backup`; copy
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. Check: the tab reads "<your first name>'s portfolio" once you are signed in.
 
+## Updating to V84
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. The server downloads the fund list again on start; check Find fund name: the same fund no longer appears twice.
+
