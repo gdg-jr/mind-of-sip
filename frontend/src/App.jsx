@@ -17,6 +17,7 @@ import AccountWindow from './components/AccountWindow.jsx';
 import AdminWindow from './components/AdminWindow.jsx';
 import useCalculation from './useCalculation.js';
 import useServerList from './useServerList.js';
+import SettingsMenu from './components/SettingsMenu.jsx';
 import { SavedNotice, LogoutAsk, ImportAsk } from './components/SaveWindows.jsx';
 import { download } from './format.js';
 import * as store from './entries.js';
@@ -196,15 +197,18 @@ export default function App({ account = null, admin = false }) {
           {!config.hosted && <><span id="noLogin" className="muted">(standalone, no login)</span>{' '}</>}
           <span id="verLabel" className="muted" style={{ fontSize: 11, fontWeight: 'normal' }} title="If this is not the newest number you were given, you are looking at an old copy">{config.version}</span>{' '}
         </h1>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div className="hdrright" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <BrightnessControl level={level} onChange={setLevel} />
           {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
           {/* V77: 'Hi, <first name>' takes the place of the old 'Saved' note; while saving, and when a save fails, the header still says so */}
           {account && <span id="saveState" className="muted" aria-live="polite" title="Your list is saved on the server">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : sl.changes ? sl.changes + ' unsaved' : 'Hi, ' + (profile.first_name || 'there')}</span>}
-          {account && <button id="accountBtn" onClick={() => setOpen('account')} title={'Signed in as ' + account.email}>Account</button>}
+          {/* V85: signed-in users get ONE settings (gear) button; Account and Log out are inside it. Admin and guests keep their buttons as before. */}
+          {account && <SettingsMenu title={'Settings (signed in as ' + account.email + ')'} items={[
+            { id: 'accountBtn', label: 'Account', title: 'Your name, username and password', onClick: () => setOpen('account') },
+            { id: 'logoutBtn', label: 'Log out', title: 'Sign out of this browser', onClick: requestLogout }]} />}
           {/* V78: after 'Login as admin' the Admin button (lock / delete accounts) sits beside Log out */}
           {admin && <><button id="adminBtn" onClick={() => setOpen('admin')}>Admin</button>{' '}</>}
-          {config.hosted && <button id="logoutBtn" onClick={requestLogout}>Log out</button>}
+          {config.hosted && !account && <button id="logoutBtn" onClick={requestLogout}>Log out</button>}
         </div>
       </div>
 
@@ -222,7 +226,7 @@ export default function App({ account = null, admin = false }) {
             <input type="file" id="xl" accept=".xlsx" onChange={upload} />{' '}
             <a href="/api/template">Download template</a></p>
         </div>
-        <div style={{ flex: '0 1 250px', width: 250, maxWidth: '100%', marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="brandcol" style={{ flex: '0 1 250px', width: 250, maxWidth: '100%', marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <img className="brand" src="/static/logo.png" alt="Mind of SIP by gdg" style={{ width: '100%', height: 'auto', borderRadius: 14 }} />
           <button id="guideBtn" className="b-blue" onClick={() => setOpen('guide')} title="Step-by-step help, and what every button does" style={{ width: '100%' }}>Guide</button>
         </div>

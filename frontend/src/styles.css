@@ -96,6 +96,9 @@
   td.act { white-space: nowrap; width: 1%; } td.act button { padding: 4px 10px; font-size: 12px; }
   #actmenu { position: absolute; z-index: 60; display: none; flex-direction: column; gap: 4px; padding: 6px; min-width: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
   #actmenu button { text-align: left; margin: 0; padding: 7px 14px; font-size: 13px; }
+  /* V85: the small menu under the header gear button (same look as the Actions menu) */
+  .popmenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; display: flex; flex-direction: column; gap: 4px; padding: 6px; min-width: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .popmenu button { text-align: left; margin: 0; padding: 7px 14px; font-size: 13px; }
   #sug { position: absolute; z-index: 50; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.2); max-height: 280px; overflow-y: auto; display: none; }
   #sug div { padding: 8px 12px; font-size: 14px; cursor: pointer; border-bottom: 1px solid var(--grid); }
   #sug div:last-child { border-bottom: 0; } #sug div.on, #sug div:hover { background: var(--btn); }
@@ -136,12 +139,26 @@
     #entries tr { display: block; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px 4px; margin: 10px 0 0; }
     #entries tr.sub, #entries tr.panel { border-radius: 0; border-width: 0 1px 1px; margin: 0; padding: 0; }
     #entries td { display: block; border: 0; padding: 2px 0; text-align: left !important; }
-    #entries td.num { display: none; }
-    #entries td.fn { font-weight: 600; font-size: 14px; padding-bottom: 4px; }
+    /* V86: the row number stays on a phone (it is how you tell which lines blink = not saved yet): a small badge at the card's top left,
+       and the fund name is indented to make room for it */
+    #entries tr { position: relative; }
+    #entries td.num { display: block; position: absolute; top: 8px; left: 10px; width: 24px; padding: 2px 0; font-size: 13px; font-weight: 700; }
+    #entries td.fn { font-weight: 600; font-size: 14px; padding-bottom: 4px; padding-left: 28px; }
     #entries td.f { display: inline-block; margin-right: 16px; }
     #entries td.f::before { content: attr(data-label) ": "; color: var(--text-2); font-size: 12px; }
-    #entries td.act { width: auto; padding-top: 6px; }
-    #entries td.act button { min-height: 38px; padding: 4px 16px; }
+    /* V86: the gear (Actions) sits at the card's top right instead of on a row of its own: shorter cards, less scrolling; the name leaves room for it */
+    #entries td.act { position: absolute; top: 6px; right: 8px; width: auto; padding: 0; }
+    #entries td.act button { min-height: 38px; min-width: 44px; padding: 4px 10px; }
+    #entries td.fn { padding-right: 54px; }
+    #saveState { white-space: nowrap; font-size: 12px; }
+    /* V86: phone header: the right-hand group may wrap and must never push the gear past the page edge; the logo and Guide share the card's full width */
+    .hdrright { flex-wrap: wrap; gap: 8px !important; max-width: 100%; }
+    .hdrright .seg input[type=range] { width: 56px; margin: 0 4px; }
+    .hdrright .seg button { padding: 6px 8px; }
+    .hdrright > button, .hdrright > span > button#settingsBtn { min-width: 40px; }
+    .brandcol { flex: 1 1 100% !important; width: 100% !important; margin-left: 0 !important; align-items: center; }
+    .brandcol #guideBtn { width: 100% !important; }
+    input[type=file] { max-width: 100%; }
     #actmenu button { min-height: 40px; }
     #entries tr.sub td, #entries tr.panel td { padding: 8px 10px; }
   }
