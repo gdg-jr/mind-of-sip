@@ -29,7 +29,7 @@ if ACCOUNTS:
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V80"
+VERSION = "V82"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # The shared-password gate (login page + a check that every request is signed in). Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -216,7 +216,8 @@ def fund_list(q: str = "", institution: str = "", direct: bool = True, page: int
 # V80: official website of each fund house, as {simple key: address}; the front end reduces an institution name to the same key (see calc._site_key).
 @app.get("/api/amc-sites")
 def amc_sites():
-    return {"sites": calc.AMC_SITES}
+    # V82: "list" = one row per fund house {name, url} for the Official MF sites window; "sites" is the key table InstLink uses (V80)
+    return {"sites": calc.AMC_SITES, "list": calc.AMC_LIST}
 
 
 # Does a fund with exactly this name exist? The Add SIP / Add Lumpsum buttons stay off until it does, so the list never holds an invented name.

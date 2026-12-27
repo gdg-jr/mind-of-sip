@@ -505,3 +505,20 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Matching the names:** the app has two name systems (the institution worked out from a fund name, and MFApi's own "fund house" text of a SIP row, e.g. `PPFAS Mutual Fund` vs `Parag Parikh Mutual Fund`). Both are reduced to a plain key (lower case, without "mutual fund", letters and digits only; `calc._site_key` on the server, the same reduction in `InstLink.jsx`), and `aliases` in the file cover the odd ones (PPFAS, Kotak Mahindra, IDFC -> Bandhan, Reliance -> Nippon, Birla Sun Life, DSP BlackRock).
 - **Server:** `GET /api/amc-sites` returns `{sites: {key: url}}`; the page fetches it once and shares it.
 - Tests: `test_sites.py` (file and matching), `ui72.py` (links in Find fund name, no link for unknown houses).
+
+## V81: official sites for all 48 fund houses
+
+- **`app/amc_sites.json` now covers every fund house the app recognises** (48 entries; 20 were there in V80, 28 added). No code change: the V80 matching and the `official site ↗` link do the rest.
+- **Rule kept:** an address is only listed when it was seen on the fund house's own website or in its own SEBI documents (SID / SAI / factsheet). The file is still the one place to fix an address.
+- **Renamed fund houses** are covered by `aliases` so old and new MFApi names reach the same site: Zerodha CASE (Zerodha), Groww (Indiabulls), PGIM India (Principal, DHFL Pramerica), Bank of India (BOI AXA), WhiteOak Capital (YES), Navi (Essel), 360 ONE (IIFL), Bajaj Finserv, JioBlackRock.
+- **Two to re-check by hand:** Zerodha (its own SID gives `www.zerodhacasefunds.com`; its documents are hosted on `zerodhafundhouse.com`) and 360 ONE (the address is the one its SID gives, a page under `www.360.one`). If either opens the wrong page, edit that line.
+- Test: `test_sites.py` now expects all 48 houses to have a link.
+
+## V82: "Official MF sites" window
+
+- **New button "Official MF sites"** in the Add SIPs grid, beside **Projection**. It opens its own window (same frame as Projection: dark layer, red cross, Esc or a click outside closes it) that lists every fund house with its website and an **Open ↗** button (new tab, `noopener`). A box on top narrows the list as you type and a line shows "N of 48 fund houses". Code: `SitesWindow.jsx`, opened from `App.jsx`; styles `#sitesmodal` in `styles.css`.
+- **Same data as V80/V81:** `app/amc_sites.json`. `/api/amc-sites` now also returns `list` (one `{name, url}` per fund house, sorted by name; aliases left out) next to the `sites` key table the small links use (`calc.AMC_LIST`).
+- The Guide has a new "Official MF sites" entry. No database change.
+- **Also in this zip: V81** (all 48 fund houses). V81's PR (#27) was merged into the old `v80` branch after #26 had already gone to `main`, so `main` still had only 20 addresses; V82 carries them to `main`.
+- Test: `ui73.py`.
+

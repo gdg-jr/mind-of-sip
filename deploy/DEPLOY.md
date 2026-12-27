@@ -112,3 +112,12 @@ Front end only (no database change). Standard update: back up, `scp -r` the fold
 ## Updating to V80
 
 No database change. Standard update (back up, `scp -r` the folder with no `.pem` inside, `sudo bash deploy/update.sh`, Ctrl+F5, header says V80).
+
+## Updating to V81
+
+No database change. Standard update (back up, `scp -r` the folder with no `.pem` inside, `sudo bash deploy/update.sh`, Ctrl+F5, header says V81). V81 only adds fund-house addresses (`app/amc_sites.json`).
+
+## Updating to V82
+
+No database change. Standard update (back up, `scp -r` the folder with no `.pem` inside, `sudo bash deploy/update.sh`, Ctrl+F5, header says V82).
+

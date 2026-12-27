@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import BrightnessControl from './components/BrightnessControl.jsx';
 import ProjectionWindow from './components/ProjectionWindow.jsx';
+import SitesWindow from './components/SitesWindow.jsx';
 import HolidaysWindow from './components/HolidaysWindow.jsx';
 import GuideWindow from './components/GuideWindow.jsx';
 import AddForm from './components/AddForm.jsx';
@@ -177,6 +178,8 @@ export default function App({ account = null, admin = false }) {
           <AddForm entries={entries} setEntries={setEntries} say={setStatus} openFinder={openFinder}>
             <button onClick={() => setOpen('hol')} title="Days the market is closed, year by year">Market Holidays</button>
             <button className="b-blue" onClick={() => setOpen('proj')} title="What could a SIP grow to? Or what SIP reaches a goal?">Projection</button>
+            {/* V82: list of every fund house's official website, in its own window */}
+            <button onClick={() => setOpen('sites')} title="Official websites of the fund houses">Official MF sites</button>
           </AddForm>
           <p className="muted">Or upload an Excel file (SIPs sheet, plus an optional Redemptions sheet; the template explains it):{' '}
             <input type="file" id="xl" accept=".xlsx" onChange={upload} />{' '}
@@ -224,6 +227,7 @@ export default function App({ account = null, admin = false }) {
 
       {open === 'recalc' && <DateChangesWindow entries={entriesRef.current} onClose={close} />}
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}
+      {open === 'sites' && <SitesWindow onClose={close} />}
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}
       {open === 'account' && account && <AccountWindow email={account.email} profile={profile} onProfile={setProfile} onClose={close} />}
