@@ -216,3 +216,35 @@ export function setTxDate(list, rec, date) {
   red.date = date; sortReds(e);
   return { list: l };
 }
+
+// ---------- V83: comparing lists (saved in the account vs on screen vs imported) ----------
+// Two entries are "the same" when everything the person typed is the same. Ids are ignored (an import makes new ones) and so are empty values
+// (null, '', [], {}), because the server may leave an empty field out where the page writes it as null. A switch link (switched_from / switch_to) points at
+// another line's id, so it is turned into that line's PLACE in the sorted list, which stays the same however the ids were made.
+const keys = (x) => Object.keys(x).sort();
+const strip = (v) => {
+  if (Array.isArray(v)) return v.map(strip);
+  if (v && typeof v === 'object') {
+    const o = {};
+    keys(v).forEach((k) => { const w = strip(v[k]); if (w !== null && w !== undefined && w !== '' && !(Array.isArray(w) && !w.length) && !(typeof w === 'object' && !Array.isArray(w) && !Object.keys(w).length)) o[k] = w; });
+    return o;
+  }
+  return v;
+};
+// one entry as plain text; 'place' maps ids to places (see above)
+export const entrySig = (e, place) => {
+  const { id, ...rest } = e; // eslint-disable-line no-unused-vars
+  const at = (x) => (x && place.has(x) ? 'line' + place.get(x) : x);
+  return JSON.stringify(strip({ ...rest, switched_from: at(e.switched_from), redemptions: (e.redemptions || []).map((r) => ({ ...r, switch_to: at(r.switch_to) })) }));
+};
+// a whole list as plain text: equal text = the same list
+export const signature = (list) => { const s = sorted(list), place = new Map(s.map((e, i) => [e.id, i])); return JSON.stringify(s.map((e) => entrySig(e, place))); };
+// which entries of 'list' differ from 'saved' (matched by id), and how many saved lines are no longer in 'list'
+export function diffLists(list, saved) {
+  const sp = new Map(sorted(saved).map((e, i) => [e.id, i])), lp = new Map(sorted(list).map((e, i) => [e.id, i]));
+  const old = new Map(saved.map((e) => [e.id, entrySig(e, sp)]));
+  const changed = new Set(list.filter((e) => old.get(e.id) !== entrySig(e, lp)).map((e) => e.id));
+  const removed = saved.filter((e) => !lp.has(e.id)).length;
+  return { changed, removed };
+}
+

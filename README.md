@@ -522,3 +522,13 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Also in this zip: V81** (all 48 fund houses). V81's PR (#27) was merged into the old `v80` branch after #26 had already gone to `main`, so `main` still had only 20 addresses; V82 carries them to `main`.
 - Test: `ui73.py`.
 
+## V83: the list is saved only when you ask (accounts)
+
+- **No autosave any more.** The list in your account changes only through the **Update my saved list** button (top right of "2. SIPs to calculate") or by answering **Yes** when you log out with unsaved changes.
+- A row number that **blinks green** (same style as "Ongoing") is a line that is not in the database: new, edited in any way, or from an unsaved import. The header note shows "N unsaved" and the button shows the count. Removed lines cannot blink but are counted.
+- After a save a pop-up says the data is updated and points to **Export list to Excel**. At log out the same pop-up has an Export button inside it, so the file can be taken before the screen clears.
+- **Two devices:** a save overwrites what another device saved meanwhile (the page re-sends with the server's current version on a 409).
+- **Import:** a file that differs from the saved list asks "are you sure"; an identical file keeps the saved lines (nothing blinks); a first-time account is not asked. Importing never saves. "Import them into my account" (old browser list) saves at once because the browser copy is removed.
+- Close/reload with unsaved changes: the browser warns. Local copy and shared-password guests have no database, so nothing changes there.
+- **Delete account** (admin) removes the user's list rows first, then the account (checked by `ui74.py`); **lock/unlock** leaves the list alone.
+- Code: `frontend/src/useServerList.js` (manual save, diff against the saved list, overwrite on 409), `entries.js` (`signature`, `diffLists`), `components/SaveWindows.jsx` (the three pop-ups). No database change.
