@@ -13,6 +13,7 @@ import ChartsTab from './components/ChartsTab.jsx';
 import DateChangesWindow from './components/DateChangesWindow.jsx';
 import FundFinder from './components/FundFinder.jsx';
 import AccountWindow from './components/AccountWindow.jsx';
+import AdminWindow from './components/AdminWindow.jsx';
 import useCalculation from './useCalculation.js';
 import useServerList from './useServerList.js';
 import { download } from './format.js';
@@ -24,7 +25,7 @@ import { applyLevel, savedLevel, saveLevel } from './theme.js';
 // the Heads-up strip and the Results, Charts and SIP Info tabs, Find fund name with the suggestions, and the Excel upload. Page furniture: logo, Log out / Close app, disclaimer, ?fresh and the 401 redirect (the last two live in main.jsx).
 // 'account' (V76): null on your own PC and on the shared-password site, where the list lives in this browser. In accounts mode it is
 // {email, version, entries}: the signed-in person and the list loaded from the server, which is where the list is saved instead.
-export default function App({ account = null }) {
+export default function App({ account = null, admin = false }) {
   const [level, setLevel] = useState(savedLevel);       // brightness 0..100, remembered in this browser
   const [open, setOpen] = useState(null);                // which window is open: 'proj' | 'hol' | 'guide' | 'recalc' | null
   const [config, setConfig] = useState({ version: '' });
@@ -163,6 +164,8 @@ export default function App({ account = null }) {
           {/* V77: 'Hi, <first name>' takes the place of the old 'Saved' note; while saving, and when a save fails, the header still says so */}
           {account && <span id="saveState" className="muted" aria-live="polite" title="Your list is saved on the server">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Hi, ' + (profile.first_name || 'there')}</span>}
           {account && <button id="accountBtn" onClick={() => setOpen('account')} title={'Signed in as ' + account.email}>Account</button>}
+          {/* V78: after 'Login as admin' the Admin button (lock / delete accounts) sits beside Log out */}
+          {admin && <><button id="adminBtn" onClick={() => setOpen('admin')}>Admin</button>{' '}</>}
           {config.hosted && <button id="logoutBtn" onClick={logout}>Log out</button>}
         </div>
       </div>
@@ -223,7 +226,8 @@ export default function App({ account = null }) {
       {open === 'proj' && <ProjectionWindow onClose={close} current={current} level={level} />}
       {open === 'hol' && <HolidaysWindow onClose={close} />}
       {open === 'guide' && <GuideWindow onClose={close} />}
-      {open === 'account' && account && <AccountWindow email={account.email} profile={profile} onProfile={setProfile} onClose={close} onDeleted={() => location.reload()} />}
+      {open === 'account' && account && <AccountWindow email={account.email} profile={profile} onProfile={setProfile} onClose={close} />}
+      {open === 'admin' && admin && <AdminWindow onClose={close} />}
 
       {/* the disclaimer line, word for word as on the old classic page (retired in V69) */}
       <p id="disclaimer" className="neg" style={{ fontSize: 12, margin: '22px 4px 14px', lineHeight: 1.5, textAlign: 'center' }}>'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>

@@ -107,7 +107,7 @@ and the transactions lists have a "From / to fund" column.
 
 ## Performance
 
-(If you cannot see the button, you are on an old copy: the page title shows a version, currently V77. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
+(If you cannot see the button, you are on an old copy: the page title shows a version, currently V78. Close the app, run the newest `run.bat` from the newly unzipped folder, and press Ctrl+F5 in the browser.)
 
 The **Performance** button in the Results header opens a small sub-view (click **Back to results** to return). For all funds combined and for each fund it shows how the value of your holding went up or down over the **last 24 hours, 1 week, 1 month and 1 year**, in rupees and in %, counted back from the latest NAV. Each fund also shows the plain NAV change for the period underneath.
 
@@ -480,3 +480,13 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **New empty tables for later** (from the "SIP Dashboard - Database Design v1" document, plus the parts of a SIP line): `funds`, `fund_name_history`, `sip_entries`, `sip_pauses`, `sip_redemptions`, `sip_moves`, `monthly_investment_records`. They are created automatically at the first start after the update and **no code reads or writes them yet**: lists are still saved in `sip_rows` as in V76. They are there so the structure can be viewed in MySQL Workbench and the logic built on it in a later version (column comments in `app/db.py`).
 - `setup-db.sh` is NOT run again; the update is the usual `scp` + `update.sh`.
 - Automatic tests (kept outside the zip): `test_v77.py` (upgrade of a V76-shaped database keeps accounts and lists; new tables empty), `test_v77_api.py` (sign-up rules, sign-in by username or email, profile changes, accounts from before V77), `ui70.py` (the same in the browser, incl. the header greeting). The table definitions were also compiled for the MySQL dialect to check the SQL.
+
+
+## V78: admin, locking, red cross, new sign-in flow
+- **Sign-in screen** opens on **Sign in** (username or email + password). Under it: **Create a new account** and **Login as admin** (the old shared password; shown only while `SIP_PASSWORD` is set on the server). Creating an account no longer signs you in: the screen goes back to **Sign in** with a note and your username filled in.
+- **Login as admin** = the shared password. The admin has no account (a list made as admin stays in that browser only) and gets an **Admin** button beside **Log out**. Changing the shared password (`deploy/change-password.sh`) ends every admin session. The admin password now has real power, so keep it long and private.
+- **Admin window** lists the accounts (username, name, email, dates, number of list lines; never passwords or list contents) with two buttons each: **Lock account** (or **Unlock account**) and **Delete account** (asks first; removes the account and its list for good). A locked account cannot sign in and an already open browser of it is signed out at its next call; nothing is deleted, unlocking brings it back. Code: `/api/admin/users`, `/api/admin/users/{id}/lock`, `DELETE /api/admin/users/{id}` in `app/accounts.py` (accepted only for an admin session; normal accounts get 403), `AdminWindow.jsx`.
+- **No more "Delete my account"** in the Account window, and the old self-service `/api/auth/delete-account` call is removed. (The owner can still delete from the server: `deploy/user-admin.sh delete EMAIL`.)
+- **Red cross:** every pop-up window (Guide, Account, Admin, Market Holidays, Projection, Date changes) closes with a red cross (X) instead of the word "Close" (`Modal.jsx`, `button.xclose` in `styles.css`; screen readers still hear "Close"). The header's **Close app** button (stops the local copy) is a different thing and keeps its name.
+- **Database:** new column `users.is_locked` (default 0). Added automatically at the first start (safe to repeat; nothing is changed or dropped). Update steps are unchanged: `scp` + `update.sh`; do not run `setup-db.sh` again.
+- Automatic tests (kept outside the zip): `test_admin.py` (admin login, who may use `/api/admin`, lock / unlock / delete, sessions ended), `test_accounts.py`, `test_v77.py`, `test_v77_api.py`, and the browser tests `ui68.py`, `ui69.py` (sign-in default, Login as admin, Admin window, red cross), `ui70.py`; all pass.
