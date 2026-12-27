@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import GearIcon from './GearIcon.jsx';
 import RowPanel from './RowPanel.jsx';
 import { inr } from '../format.js';
 import { isSwitchIn, isLump, lumpDate, nameOf, isStopped, livePause, pausedTip, openPause, todayStr, groupPick,
@@ -92,7 +93,7 @@ export default function SipList({ unsaved, entries, change, clear, status, say, 
             // 'Paused' (blinking orange, hover note) while a pause is on and the SIP has not been stopped; else the end date or 'Ongoing'
             : lp && !isStopped(e) ? <span className="paused-live" tabIndex={0} title={pausedTip(e, lp)}>Paused</span>
             : e.end_date || <span className="live">Ongoing</span>}</td>
-        <td className="act"><button className="actbtn" onClick={(ev) => openActions(e.id, ev.currentTarget)} aria-haspopup="menu" title="Edit, redeem, switch, stop, pause or remove this row">Actions ▾</button></td>
+        <td className="act"><button className="actbtn" onClick={(ev) => openActions(e.id, ev.currentTarget)} aria-haspopup="menu" title="Actions: edit, redeem, switch, stop, pause or remove this row" aria-label="Actions"><GearIcon size={15} /></button></td>
       </tr>);
     if (!sw && e.end_date) body.push(
       <tr key={e.id + 's'} className="sub"><td colSpan={7}>↳ ⏹ Stopped — no installments after <b>{e.end_date}</b>{' '}

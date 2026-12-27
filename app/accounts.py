@@ -232,6 +232,10 @@ class ProfileIn(BaseModel):
     username: str
 
 
+class PwReset(BaseModel):
+    new: str                       # V85: the admin's reset of someone else's password (no 'current' password needed)
+
+
 class PwChange(BaseModel):
     current: str
     new: str
@@ -409,6 +413,20 @@ def install(app, entry_cls=None):
         if not db.set_locked(uid, body.locked):
             return _err(404, "No such account.")
         return {"id": uid, "is_locked": body.locked}
+
+    # V85: 'Reset password'. The admin types a new password for the account; it is checked like any new password (length), stored as a hash, and
+    # pw_version goes up so every browser that user was signed in on is signed out at its next call. The old password is never shown or needed,
+    # and nothing about the list or the lock state changes. The password itself is typed into the Admin window only, never into a chat or a log.
+    @app.post("/api/admin/users/{uid}/password")
+    def admin_reset_password(uid: int, body: PwReset):
+        if not db.get_by_id(uid):
+            return _err(404, "No such account.")
+        if len(body.new) < MIN_LEN:
+            return _err(400, f"The new password needs at least {MIN_LEN} characters.")
+        if len(body.new) > MAX_LEN:
+            return _err(400, f"The new password can have at most {MAX_LEN} characters.")
+        db.set_password(uid, hash_password(body.new))
+        return {"id": uid, "reset": True}
 
     @app.delete("/api/admin/users/{uid}")
     def admin_delete(uid: int):
