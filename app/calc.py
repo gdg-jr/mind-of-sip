@@ -203,11 +203,21 @@ def _fetch_all_schemes(client):
         rows = data.get("data", []) if isinstance(data, dict) else data
         done = first and len(rows) > 1000
         first = False
-        fresh = [s for s in rows if isinstance(s, dict) and s.get("schemeName") and s.get("schemeCode") not in seen]
+        # V84: a fund can come twice INSIDE one page of MFApi's answer. The old check looked at 'seen' only before the page was added, so a repeat
+        # within the same page got through (the same fund, same code, listed twice in Find fund name). 'seen' is now updated row by row.
+        # Codes are compared as text (119721 and "119721" are the same fund); an empty name is skipped as before.
+        fresh = []
+        for s in rows:
+            if not (isinstance(s, dict) and s.get("schemeName")):
+                continue
+            key = str(s.get("schemeCode"))
+            if key in seen:
+                continue
+            seen.add(key)
+            fresh.append(s)
         if not fresh:
             break
         for s in fresh:
-            seen.add(s["schemeCode"])
             name = " ".join(str(s["schemeName"]).split())
             out.append({"schemeCode": s["schemeCode"], "schemeName": name, "n": name.lower(), "inst": institution_of(name)})
         offset += len(rows)
