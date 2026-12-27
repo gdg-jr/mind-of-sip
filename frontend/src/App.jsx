@@ -197,7 +197,7 @@ export default function App({ account = null, admin = false }) {
           {!config.hosted && <><span id="noLogin" className="muted">(standalone, no login)</span>{' '}</>}
           <span id="verLabel" className="muted" style={{ fontSize: 11, fontWeight: 'normal' }} title="If this is not the newest number you were given, you are looking at an old copy">{config.version}</span>{' '}
         </h1>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div className="hdrright" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <BrightnessControl level={level} onChange={setLevel} />
           {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
           {/* V77: 'Hi, <first name>' takes the place of the old 'Saved' note; while saving, and when a save fails, the header still says so */}
@@ -226,7 +226,7 @@ export default function App({ account = null, admin = false }) {
             <input type="file" id="xl" accept=".xlsx" onChange={upload} />{' '}
             <a href="/api/template">Download template</a></p>
         </div>
-        <div style={{ flex: '0 1 250px', width: 250, maxWidth: '100%', marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="brandcol" style={{ flex: '0 1 250px', width: 250, maxWidth: '100%', marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <img className="brand" src="/static/logo.png" alt="Mind of SIP by gdg" style={{ width: '100%', height: 'auto', borderRadius: 14 }} />
           <button id="guideBtn" className="b-blue" onClick={() => setOpen('guide')} title="Step-by-step help, and what every button does" style={{ width: '100%' }}>Guide</button>
         </div>

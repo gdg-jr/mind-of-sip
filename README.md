@@ -550,3 +550,11 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Admin window:** new **Reset password** beside Lock / Delete. The admin types the new password twice inside the account's row; `POST /api/admin/users/{id}/password` (admin only) checks the length (12+), stores a new hash and raises `pw_version`, so that user is signed out on every browser and signs in with the new password. The list, the lock state and the account are untouched. Type the password only into that window, never into a chat or a screenshot.
 - Tests: `ui76.py`, reset cases in `test_admin.py`. The move to normalised tables is now **V86** (not started).
 
+## V86: phone (portrait) layout
+
+- **The row number `#` is back on the phone cards** (it was hidden below 700px). It is a small badge at the card's top left, and it blinks green there too, so you can see which lines are not saved yet.
+- The **gear (Actions)** button moved to the card's top right (shorter cards, less scrolling); the fund name leaves room for it.
+- Header: the brightness slider is shorter and the group wraps, so the settings gear never leaves the screen; "N unsaved" stays on one line. The logo and the Guide button now share the card's full width.
+- Checked at 360, 390 and 430 px wide (no sideways scroll). Test: `ui77.py`. CSS only plus two class names (`hdrright`, `brandcol`); no database change.
+- The move to normalised tables is now **V87** (not started).
+
