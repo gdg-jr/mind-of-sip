@@ -17,3 +17,6 @@ sqlalchemy
 pymysql
 cryptography
 pyjwt
+# V91: opens password-protected PDF statements and reads old .xls statements (import of transactions).
+pypdf
+xlrd

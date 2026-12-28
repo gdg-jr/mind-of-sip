@@ -3,13 +3,15 @@ The heavy work lives in calc.py (maths), report.py (Excel/PDF) and auth.py (pass
 
 # Standard library and third-party imports. FastAPI serves the page and the JSON endpoints; openpyxl reads and writes Excel files.
 import io
+import json
+import re
 import os
 import uuid
 from datetime import date
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openpyxl import Workbook, load_workbook
@@ -18,7 +20,7 @@ from pydantic import BaseModel
 import httpx
 
 # Our own modules: auth = password gate, calc = all the SIP maths and NAV downloads, report = Excel/PDF builders, tax = the Tax tab's estimate.
-from . import auth, calc, report, tax
+from . import auth, calc, imp_infer, imp_read, report, tax
 
 # V76: accounts mode (email + password sign-in and a SIP list saved on the server). Off unless SIP_ACCOUNTS=1; the module (and its database
 # packages) is only imported when it is on, so the app on your own PC needs nothing extra. See accounts.py for the settings.
@@ -29,7 +31,7 @@ if ACCOUNTS:
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V90"
+VERSION = "V91"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # The shared-password gate (login page + a check that every request is signed in). Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -246,6 +248,60 @@ def fund_check(name: str = ""):
     except Exception:
         raise HTTPException(502, "Could not reach the fund list right now.")
     return {"ok": found is not None, "name": found}
+
+
+# ---- V91: Import transactions (any statement file) -> proposed rows ----
+# The file is read in memory, analysed and forgotten: nothing is stored or logged, folio / PAN / name columns are never read.
+# The page shows the proposed rows for the user to check and change; only the Confirm button there puts anything in the list.
+def _name_resolver():
+    """raw statement name -> (the name the app uses, True) when a fund with that name exists, (raw, False) when none does,
+    (raw, None) when the fund list could not be reached (then nothing is claimed either way). Plain / Direct / Growth wording is ignored."""
+    try:
+        funds = calc.load_fund_list()
+    except Exception:
+        return lambda raw: (raw, None)
+    strict, loose = {}, {}
+    squash = lambda t: re.sub(r"[^a-z0-9]", "", t.lower())
+    drop = lambda t: squash(t).replace("plan", "").replace("option", "")
+    for f in funds:
+        strict.setdefault(squash(f["schemeName"]), f["schemeName"])
+        loose.setdefault(drop(f["schemeName"]), f["schemeName"])
+
+    def resolve(raw):
+        hit = strict.get(squash(raw)) or loose.get(drop(raw))
+        return (hit, True) if hit else (raw, False)
+    return resolve
+
+
+@app.post("/api/import/analyse")
+async def import_analyse(file: UploadFile = File(...), password: str = Form(""), date_order: str = Form("auto"), mapping: str = Form("")):
+    """Read a statement (CSV, Excel, JSON or PDF) and propose SIP / Lumpsum rows with notes. Nothing is saved."""
+    data = await file.read()
+    try:
+        forced = json.loads(mapping) if mapping else None
+        got = imp_read.read_transactions(file.filename or "", data, password or None, date_order, forced)
+        done = imp_infer.infer(got["txs"], resolve=_name_resolver())
+    except imp_read.ImportProblem as e:
+        # 'need_mapping' also returns the column names so the page can offer a choice
+        extra = {}
+        if e.code == "need_mapping":
+            try:
+                mode, grid = imp_read.read_grid(file.filename or "", data, password or None)
+                if mode == "lines":
+                    grid = imp_read.pdf_transactions(grid)
+                hi, _mp = imp_read.find_header(grid, None)
+                hdr = grid[hi if hi is not None else 0] if grid else []
+                extra = {"columns": [str(c) if c not in (None, "") else f"(column {i + 1})" for i, c in enumerate(hdr)], "header_row": hi or 0}
+            except Exception:
+                pass
+        raise HTTPException(400, {"code": e.code, "message": e.message, **extra})
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, {"code": "unreadable", "message": "That file could not be understood. Try the CSV or Excel version of the statement."})
+    rep = got["report"]
+    return {"rows": done["rows"], "schemes": done["schemes"], "warnings": done["warnings"], "report": {k: v for k, v in rep.items() if k != "column_index"} | {"column_index": rep["column_index"]},
+            "summary": {"transactions": rep["read_rows"], "funds": len(done["schemes"]), "rows": len(done["rows"])}}
 
 
 # ---- The main calculation ----
