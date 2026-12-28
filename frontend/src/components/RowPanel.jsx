@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MonthOptions } from './AddForm.jsx';
 import NameInput from './NameInput.jsx';
-import { isLump, isSwitchIn, lumpDate, nameOf, byId, openPause, todayStr, applyEdit, applyStop, applyPause, applyResume, applyRedeem } from '../entries.js';
+import { isLump, isSwitchIn, lumpDate, nameOf, byId, openPause, todayStr, applyEdit, applyStop, applyPause, applyResume, applyRedeem, applyTopup } from '../entries.js';
 
 // The panel that opens under a row: Edit, Stop, Pause, Resume, Redeem or Switch. Each keeps its own fields as text and, on its button,
 // calls the matching rule in entries.js; an {error} is shown under the list, a {list} replaces the list and closes the panel.
@@ -16,6 +16,7 @@ export default function RowPanel({ e, mode, entries, done, close, openFinder }) 
   if (mode === 'stop') return <StopPanel e={e} t0={t0} done={done} entries={entries} Note={Note} Cancel={Cancel} />;
   if (mode === 'pause') return <PausePanel e={e} t0={t0} done={done} entries={entries} Note={Note} Cancel={Cancel} />;
   if (mode === 'resume') return <ResumePanel e={e} t0={t0} done={done} entries={entries} Note={Note} Cancel={Cancel} />;
+  if (mode === 'topup') return <TopupPanel e={e} t0={t0} done={done} entries={entries} Note={Note} Cancel={Cancel} />;
   return <RedeemPanel e={e} mode={mode} t0={t0} done={done} entries={entries} Note={Note} Cancel={Cancel} openFinder={openFinder} />;
 }
 
@@ -105,4 +106,18 @@ function RedeemPanel({ e, mode, t0, entries, done, Note, Cancel, openFinder }) {
       <button className="primary" onClick={() => done(applyRedeem(entries, e.id, mode, v))}>{sw ? 'Switch' : 'Redeem'}</button>
       <Cancel /></div>
       <Note>{sw ? 'A new row for the target fund is added automatically, starting on that date with the switched amount.' : 'The money leaves the portfolio as cash.'} If the amount is more than you hold that day, everything you hold is used.</Note></Panel>);
+}
+
+// V90: Top-up: a one-time extra investment into this SIP's fund (not an instalment; the monthly SIP carries on as before).
+function TopupPanel({ e, t0, entries, done, Note, Cancel }) {
+  const [v, setV] = useState({ date: t0, amount: '' });
+  const set = (k) => (x) => setV({ ...v, [k]: x.target.value });
+  return (
+    <Panel><div className="row">
+      <strong>Top-up for {e.fund_name}</strong>
+      <label>On date<input id="p_date" type="date" value={v.date} onChange={set('date')} /></label>
+      <label>Amount (₹)<input id="p_amt" type="number" min="1" style={{ width: 110 }} value={v.amount} onChange={set('amount')} /></label>
+      <button className="primary" onClick={() => done(applyTopup(entries, e.id, v))}>Add top-up</button>
+      <Cancel /></div>
+      <Note>A one-time extra investment in this fund, like a Lumpsum but kept in this row. It counts as money invested, it is not an installment, and the SIP carries on as before. A date that is not a working day uses the next working day's NAV.</Note></Panel>);
 }
