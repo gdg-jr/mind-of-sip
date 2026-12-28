@@ -1,0 +1,437 @@
+"""V91 importer, part 1: READ any statement file and turn it into plain transactions.
+
+What goes in : a CSV / TSV / TXT, an Excel file (.xlsx, .xlsm, .xls), a JSON file or a PDF (a CAMS / KFintech style
+               statement, or any PDF whose transaction lines start with a date).
+What comes out: a list of transactions  {"date", "scheme", "kind", "amount", "nav", "units", "raw_type"}  and a small
+               report of HOW the file was read (columns found, date order, rows ignored), shown on the review page.
+
+Nothing here knows about SIPs: that is imp_infer.py. Nothing is stored: the file is read from memory and forgotten, and
+folio numbers, PAN, names and e-mail addresses are never copied into the result (only fund names, dates and money).
+Different fund houses and brokers word their statements differently, so every step is by header / keyword synonyms
+and is told to the user, who can correct it on the review page (date order, column mapping).
+"""
+import csv
+import io
+import json
+import re
+from datetime import date, datetime, timedelta
+
+
+class ImportProblem(Exception):
+    """A problem the user can act on. code is a short key the page understands; message is shown as it is."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+MAX_BYTES = 12 * 1024 * 1024      # a statement of 20 years is a few hundred kB; this is a generous cap for the small server
+MAX_ROWS = 30000
+
+# ---------------------------------------------------------------- header synonyms
+# A header is compared after removing everything except letters and digits, so "Scheme Name", "scheme_name" and "SCHEME-NAME" are the same.
+# The first column that matches a field wins. (Folio / PAN / name columns are deliberately NOT listed: they are never read.)
+SYNONYMS = {
+    "date": ["date", "transactiondate", "trandate", "txndate", "tradedate", "orderdate", "navdate", "allotmentdate", "processdate", "postdate",
+             "purchasedate", "valuedate", "transdate", "dateoftransaction"],
+    "scheme": ["schemename", "scheme", "fundname", "fund", "schemedescription", "mutualfund", "productname", "securityname", "instrument",
+               "schemenameoption", "folioscheme", "schemename&plan"],
+    "type": ["type", "transactiontype", "txntype", "trantype", "transaction", "description", "transactiondescription", "narration", "ordertype",
+             "side", "activity", "particulars", "transtype", "tradetype", "nature"],
+    "amount": ["amount", "transactionamount", "amountinr", "amountrs", "amountinrs", "value", "investmentamount", "grossamount", "netamount",
+               "txnamount", "purchaseamount", "amount(inr)", "amount(rs)", "amount(rs.)", "amount(₹)", "amount₹", "tranamount", "transamount"],
+    "units": ["units", "unit", "quantity", "qty", "unitsallotted", "noofunits", "unitsalloted", "transactionunits", "unitsquantity"],
+    "nav": ["nav", "price", "navrs", "navinr", "purchaseprice", "unitprice", "rate", "navprice", "tranprice", "priceperunit", "nav(rs)", "nav(rs.)"],
+}
+# Fields without which nothing can be done.
+REQUIRED = ("date", "scheme", "amount")
+
+
+def _key(s):
+    return re.sub(r"[^a-z0-9()₹.&]", "", str(s or "").lower())
+
+
+def _alnum(s):
+    return re.sub(r"[^a-z0-9]", "", str(s or "").lower())
+
+
+# ---------------------------------------------------------------- file -> grid of cells
+def read_grid(name, data, password=None):
+    """Return ("table", [rows of cells]) or ("lines", [text lines]) for any supported file type."""
+    if len(data) > MAX_BYTES:
+        raise ImportProblem("too_big", "That file is larger than 12 MB. A statement is normally far smaller: please send the transactions only.")
+    if not data:
+        raise ImportProblem("empty", "The file is empty.")
+    ext = (name or "").lower().rsplit(".", 1)[-1] if "." in (name or "") else ""
+    head = data[:8]
+    # Decide by the first bytes, not only by the extension: people rename files.
+    if head[:4] == b"%PDF":
+        return "lines", _pdf_lines(data, password)
+    if head[:2] == b"PK":                     # xlsx / xlsm / any zip-based workbook
+        return "table", _xlsx_rows(data)
+    if head[:4] == b"\xd0\xcf\x11\xe0":        # legacy .xls
+        return "table", _xls_rows(data)
+    text = _decode(data)
+    stripped = text.lstrip()
+    if ext == "json" or stripped[:1] in "[{":
+        try:
+            return "table", _json_rows(json.loads(text))
+        except ValueError:
+            if ext == "json":
+                raise ImportProblem("bad_json", "That JSON file could not be read.")
+    return "table", _delimited_rows(text)
+
+
+def _decode(data):
+    for enc in ("utf-8-sig", "utf-16", "cp1252", "latin-1"):
+        try:
+            return data.decode(enc)
+        except (UnicodeDecodeError, UnicodeError):
+            continue
+    return data.decode("latin-1", "replace")
+
+
+def _delimited_rows(text):
+    """CSV, TSV, ';' or '|' separated text. The separator is the one that appears most often on the first lines."""
+    sample = "\n".join(text.splitlines()[:30])
+    counts = {d: sample.count(d) for d in [",", "\t", ";", "|"]}
+    delim = max(counts, key=counts.get) if any(counts.values()) else ","
+    rows = [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
+    return [[c.strip() for c in r] for r in rows if any(c.strip() for c in r)]
+
+
+def _xlsx_rows(data):
+    """Rows of the first sheet that looks like transactions (a header with a date and an amount); else the biggest sheet."""
+    from openpyxl import load_workbook
+    try:
+        wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+    except Exception:
+        raise ImportProblem("bad_excel", "That Excel file could not be opened. If it is password protected, save a copy without the password.")
+    best, best_n = None, -1
+    for ws in wb.worksheets:
+        rows = [[("" if c is None else c) for c in r] for r in ws.iter_rows(values_only=True)]
+        rows = [r for r in rows if any(str(c).strip() for c in r)]
+        if len(rows) > MAX_ROWS:
+            rows = rows[:MAX_ROWS]
+        score = _header_score(rows)
+        n = score * 100000 + len(rows)
+        if n > best_n:
+            best, best_n = rows, n
+    return best or []
+
+
+def _xls_rows(data):
+    try:
+        import xlrd
+    except ImportError:
+        raise ImportProblem("xls_unsupported", "Old .xls files are not supported on this server. Open it in Excel and save it as .xlsx or .csv, then try again.")
+    try:
+        wb = xlrd.open_workbook(file_contents=data)
+    except Exception:
+        raise ImportProblem("bad_excel", "That Excel file could not be opened.")
+    best, best_n = None, -1
+    for ws in wb.sheets():
+        rows = []
+        for r in range(ws.nrows):
+            row = []
+            for c in range(ws.ncols):
+                cell = ws.cell(r, c)
+                if cell.ctype == 3:        # xlrd date cell: convert the serial number
+                    try:
+                        row.append(xlrd.xldate.xldate_as_datetime(cell.value, wb.datemode))
+                    except Exception:
+                        row.append(cell.value)
+                else:
+                    row.append(cell.value)
+            if any(str(x).strip() for x in row):
+                rows.append(row)
+        n = _header_score(rows) * 100000 + len(rows)
+        if n > best_n:
+            best, best_n = rows, n
+    return best or []
+
+
+def _json_rows(obj):
+    """A JSON list of objects (or an object that holds one such list) becomes a table: header = the keys."""
+    if isinstance(obj, dict):
+        lists = [v for v in obj.values() if isinstance(v, list) and v and isinstance(v[0], dict)]
+        if not lists:
+            raise ImportProblem("bad_json", "That JSON file has no list of transactions in it.")
+        obj = max(lists, key=len)
+    if not isinstance(obj, list) or not obj or not isinstance(obj[0], dict):
+        raise ImportProblem("bad_json", "That JSON file has no list of transactions in it.")
+    keys = []
+    for o in obj[:200]:
+        for k in o:
+            if k not in keys and not isinstance(o[k], (dict, list)):
+                keys.append(k)
+    return [keys] + [[o.get(k, "") for k in keys] for o in obj[:MAX_ROWS]]
+
+
+# ---------------------------------------------------------------- PDF
+def _pdf_lines(data, password):
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise ImportProblem("pdf_unsupported", "PDF reading is not installed on this server. Export the statement as CSV or Excel instead.")
+    try:
+        rd = PdfReader(io.BytesIO(data))
+    except Exception:
+        raise ImportProblem("bad_pdf", "That PDF could not be opened.")
+    if rd.is_encrypted:
+        # Statements from CAMS / KFintech are protected with a password the investor chose. It is used here only to open this one file.
+        if not password:
+            raise ImportProblem("password_required", "This PDF is password protected. Enter its password (it is used only to open the file and is not kept).")
+        try:
+            ok = rd.decrypt(password)
+        except Exception:
+            ok = 0
+        if not ok:
+            raise ImportProblem("password_wrong", "That password did not open the PDF. Check it and try again.")
+    lines = []
+    try:
+        for pg in rd.pages:
+            txt = pg.extract_text() or ""
+            lines.extend(l.strip() for l in txt.splitlines() if l.strip())
+    except Exception:
+        raise ImportProblem("bad_pdf", "The text of that PDF could not be read. If it is a scan (a picture), it cannot be imported: download the CSV / Excel version instead.")
+    if len(lines) < 3:
+        raise ImportProblem("bad_pdf", "That PDF has no readable text (it may be a scanned picture). Download the CSV / Excel version of the statement instead.")
+    return lines
+
+
+# One transaction line of a statement:  <date> <description...> <number> <number> <number> [<number>]
+_DATE_TXT = r"(\d{1,2}[-/ .][A-Za-z]{3,9}[-/ .]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})"
+_NUM = r"\(?-?[\d,]+(?:\.\d+)?\)?"
+_TX_LINE = re.compile(r"^" + _DATE_TXT + r"\s+(.*?)\s+((?:" + _NUM + r"\s+){2,}" + _NUM + r")\s*$")
+# Lines that name a scheme in a CAS: "...Fund ... - Direct Growth - ISIN: INF... (Advisor: ...)" or just a line with Fund / Plan / Growth words.
+_SCHEME_HINT = re.compile(r"(fund|scheme|plan|growth|idcw|etf|fof|elss|nifty|sensex)", re.I)
+_SKIP_LINE = re.compile(r"(opening unit balance|closing unit balance|nav on|total cost value|market value|page \d|statement|registrar|folio no|pan:|kyc|email|mobile|^date\b|transaction\b.*amount)", re.I)
+
+
+def pdf_transactions(lines):
+    """Statement text lines -> (table rows with a header, notes). Rows are [date, scheme, type, amount, units, nav].
+    A line that starts with a date and ends with 3 or 4 numbers is a transaction: amount, units, price (and the unit balance).
+    The scheme is the last 'scheme-looking' line above it. Folio numbers and personal lines are skipped."""
+    rows, scheme = [["Date", "Scheme", "Type", "Amount", "Units", "NAV"]], ""
+    for ln in lines:
+        m = _TX_LINE.match(ln)
+        if m:
+            d, desc, nums = m.group(1), m.group(2), m.group(3).split()
+            if len(nums) >= 4:
+                amount, units, nav = nums[-4], nums[-3], nums[-2]        # the last one is the unit balance
+            else:
+                amount, units, nav = nums[-3], nums[-2], nums[-1]
+            if scheme:
+                rows.append([d, scheme, desc, amount, units, nav])
+            continue
+        if _SKIP_LINE.search(ln) or re.match(r"^[\d,.\s()-]+$", ln):
+            continue
+        if _SCHEME_HINT.search(ln) and len(ln) > 12:
+            s = re.split(r"\s*-?\s*ISIN\b", ln, flags=re.I)[0]                      # drop "ISIN: INF..." and what follows
+            s = re.sub(r"\(\s*(advisor|formerly|erstwhile|non-demat|demat).*?\)\s*$", "", s, flags=re.I)
+            s = re.sub(r"^(?=[A-Z0-9]*\d)[A-Z0-9]{2,8}\s*-\s*(?=[A-Za-z])", "", s)       # a registrar code in front, such as "B64G-" (it has a digit)
+            scheme = s.strip(" -:")
+    return rows
+
+
+# ---------------------------------------------------------------- header detection and cell parsing
+def _header_score(rows):
+    """How much does one of the first rows look like a header of transactions? Used to pick the right sheet."""
+    best = 0
+    for r in rows[:40]:
+        keys = [_key(c) for c in r]
+        got = sum(1 for f in REQUIRED if any(k in SYNONYMS[f] for k in keys))
+        best = max(best, got)
+    return best
+
+
+def find_header(rows, forced=None):
+    """Return (header_row_index, {field: column index}). 'forced' is the user's own mapping from the review page: {field: column index}."""
+    if forced:
+        return int(forced.get("_header", 0)), {k: int(v) for k, v in forced.items() if k in SYNONYMS and v not in (None, "", -1)}
+    best_i, best_map, best_n = None, {}, 0
+    for i, r in enumerate(rows[:60]):
+        keys = [_key(c) for c in r]
+        mp = {}
+        for field, syns in SYNONYMS.items():
+            for j, k in enumerate(keys):
+                if k in syns and j not in mp.values():
+                    mp[field] = j
+                    break
+        n = sum(1 for f in REQUIRED if f in mp) * 10 + len(mp)
+        if n > best_n:
+            best_i, best_map, best_n = i, mp, n
+    if best_i is None or not all(f in best_map for f in REQUIRED):
+        return best_i, best_map
+    return best_i, best_map
+
+
+_MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+
+
+def parse_number(v):
+    """'1,234.50', '₹ 1,000', '(500.00)', '-500', 1000, '999.95 Cr' -> float (negative for brackets / minus). None if not a number."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    s = str(v).strip().replace("₹", "").replace("Rs.", "").replace("Rs", "").replace("INR", "").replace(",", "").strip()
+    neg = s.startswith("(") and s.endswith(")")
+    s = s.strip("()").strip()
+    s = re.sub(r"\s*(cr|dr)\.?$", "", s, flags=re.I)
+    try:
+        x = float(s)
+    except ValueError:
+        return None
+    return -abs(x) if neg else x
+
+
+def _split_date_text(s):
+    """'12/21/2026' -> ('num', 12, 21, 2026); '21-Dec-2026' -> ('named', 21, 12, 2026); '2026-12-21' -> ('iso', ...). Else None."""
+    s = str(s).strip()
+    s = re.split(r"[T ](?=\d{1,2}:\d{2})", s)[0]                 # drop a time of day
+    m = re.match(r"^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$", s)
+    if m:
+        return ("iso", int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    m = re.match(r"^(\d{1,2})[-/. ]([A-Za-z]{3,9})[-/. ,]+(\d{2,4})$", s)
+    if m and m.group(2)[:3].lower() in _MONTHS:
+        y = int(m.group(3))
+        return ("named", int(m.group(1)), _MONTHS[m.group(2)[:3].lower()], y + 2000 if y < 100 else y)
+    m = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$", s)
+    if m:
+        y = int(m.group(3))
+        return ("num", int(m.group(1)), int(m.group(2)), y + 2000 if y < 100 else y)
+    return None
+
+
+def detect_date_order(values):
+    """Look at every date in the file: 'dmy' (day first), 'mdy' (month first) or 'unknown' when every numeric date could be read either way, 'none' when no date is numeric (ISO or 12-Mar-2024 style)."""
+    first_big = second_big = numeric = 0
+    for v in values:
+        t = _split_date_text(v) if isinstance(v, str) else None
+        if t and t[0] == "num":
+            numeric += 1
+            if t[1] > 12:
+                first_big += 1
+            if t[2] > 12:
+                second_big += 1
+    if first_big and not second_big:
+        return "dmy"
+    if second_big and not first_big:
+        return "mdy"
+    return "unknown" if numeric else "none"      # 'none': real dates, ISO or 12-Mar-2024 style: there is nothing to be unsure about
+
+
+def parse_date(v, order):
+    """Any date cell -> datetime.date (or None). order is 'dmy' or 'mdy' and only matters for numeric dates like 03/04/2021."""
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if 20000 < v < 80000:                                    # an Excel serial day number
+            return (datetime(1899, 12, 30) + timedelta(days=float(v))).date()
+        return None
+    t = _split_date_text(v) if v not in (None, "") else None
+    if not t:
+        return None
+    kind, a, b, c = t
+    try:
+        if kind == "iso":
+            return date(c, b, a)
+        if kind == "named":
+            return date(c, b, a)
+        return date(c, a, b) if order == "mdy" else date(c, b, a)   # 'num': a/b = first/second part
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- transaction type words
+# Order matters: the first rule that matches wins.
+TYPE_RULES = [
+    ("ignore", r"dividend|idcw|payout|reinvest|stamp|stt\b|tds\b|tax\b|charge|cheque|refund|rejected|failed|reversal|nfo\s*refund|bonus|consolidat|nomination|address|mobile|email"),
+    ("switch_out", r"switch.{0,12}out|\bso\b|switch\s*over\s*out|transfer\s*out|stp\s*out|lateral\s*shift\s*out"),
+    ("switch_in", r"switch.{0,12}in\b|\bsi\b|switch\s*over\s*in|transfer\s*in|stp\s*in|lateral\s*shift\s*in"),
+    ("redeem", r"redemp|redeem|\bsell\b|withdraw|\bswp\b|repurchase|\bsale\b|exit"),
+    ("sip", r"\bsip\b|systematic\s*invest|s\.i\.p|auto\s*debit|\bsi\s*purchase|instalment|installment"),
+    ("purchase", r"purchase|\bbuy\b|lump\s*sum|lumpsum|additional|subscription|invest|allot|initial|new\s*(folio|purchase)|nfo|fresh"),
+]
+
+
+def classify_type(text, amount):
+    """A statement's own wording -> one of sip | purchase | redeem | switch_in | switch_out | ignore | None (unknown)."""
+    t = " " + str(text or "").lower().strip() + " "
+    for kind, pat in TYPE_RULES:
+        if re.search(pat, t):
+            return kind
+    if not str(text or "").strip():
+        # no type column at all: money in is a purchase, money out a redemption
+        return "redeem" if (amount or 0) < 0 else "purchase"
+    return None
+
+
+# ---------------------------------------------------------------- the whole reading step
+def read_transactions(name, data, password=None, date_order="auto", mapping=None):
+    """Read the file and return {"txs": [...], "report": {...}}. Raises ImportProblem for anything the user must fix first."""
+    mode, grid = read_grid(name, data, password)
+    note_pdf = False
+    if mode == "lines":
+        grid, note_pdf = pdf_transactions(grid), True
+        if len(grid) < 2:
+            raise ImportProblem("no_transactions", "I could not find transaction lines in that PDF. A statement with lines such as "
+                                "'01-Jan-2021  SIP Purchase  1,000.00  25.123  39.80' is needed. The CSV / Excel download from the same site is the safest.")
+    if len(grid) > MAX_ROWS:
+        grid = grid[:MAX_ROWS]
+    hi, mp = find_header(grid, mapping)
+    missing = [f for f in REQUIRED if f not in mp]
+    # the columns in the file, so the page can offer a manual choice when the automatic reading is not enough
+    sample_hdr = grid[hi] if hi is not None and hi < len(grid) else (grid[0] if grid else [])
+    cols = [str(c) if c not in (None, "") else f"(column {i + 1})" for i, c in enumerate(sample_hdr)]
+    if missing:
+        raise ImportProblem("need_mapping", "I could not tell which column is the " + " / ".join(missing) + ". Choose the columns below.")
+    body = grid[hi + 1:]
+    dvals = [r[mp["date"]] for r in body if mp["date"] < len(r)]
+    detected = detect_date_order(dvals)
+    order = date_order if date_order in ("dmy", "mdy") else ("mdy" if detected == "mdy" else "dmy")
+    txs, ignored, unknown, bad_dates, bad_amount = [], {}, {}, 0, 0
+    for r in body:
+        def cell(f):
+            j = mp.get(f)
+            return r[j] if j is not None and j < len(r) else ""
+        d = parse_date(cell("date"), order)
+        sch = " ".join(str(cell("scheme")).split())
+        if d is None:
+            if sch or str(cell("amount")).strip():
+                bad_dates += 1 if str(cell("date")).strip() else 0
+            continue
+        if not sch:
+            continue
+        amt, nav, units = parse_number(cell("amount")), parse_number(cell("nav")), parse_number(cell("units"))
+        raw_type = str(cell("type")).strip() if "type" in mp else ""
+        kind = classify_type(raw_type, amt if amt is not None else units)
+        if kind == "ignore":
+            ignored[raw_type or "(no type)"] = ignored.get(raw_type or "(no type)", 0) + 1
+            continue
+        if kind is None:
+            unknown[raw_type] = unknown.get(raw_type, 0) + 1
+            continue
+        if amt is None and units is not None and nav:
+            amt = abs(units) * nav                                    # some statements give units and price only
+        if amt is None:
+            bad_amount += 1
+            continue
+        txs.append({"date": d, "scheme": sch, "kind": kind, "amount": abs(amt), "nav": nav, "units": abs(units) if units is not None else None,
+                    "raw_type": raw_type})
+    if not txs:
+        raise ImportProblem("no_transactions", "No transactions were found in that file. Check that it is a statement of purchases / SIPs, "
+                            "or choose the columns below if the automatic reading chose wrongly.")
+    report = {
+        "columns": {f: cols[j] for f, j in mp.items() if j < len(cols)}, "column_index": mp, "header_row": hi, "all_columns": cols,
+        "date_order": order, "date_order_detected": detected, "date_ambiguous": detected == "unknown" and date_order not in ("dmy", "mdy"),
+        "read_rows": len(txs), "ignored": ignored, "unknown_types": unknown, "bad_dates": bad_dates, "bad_amounts": bad_amount,
+        "from_pdf": note_pdf,
+    }
+    return {"txs": txs, "report": report}

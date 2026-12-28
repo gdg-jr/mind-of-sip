@@ -13,6 +13,7 @@ import SipInfo from './components/SipInfo.jsx';
 import ChartsTab from './components/ChartsTab.jsx';
 import DateChangesWindow from './components/DateChangesWindow.jsx';
 import FundFinder from './components/FundFinder.jsx';
+import ImportPage from './components/ImportPage.jsx';
 import AccountWindow from './components/AccountWindow.jsx';
 import AdminWindow from './components/AdminWindow.jsx';
 import useCalculation from './useCalculation.js';
@@ -84,6 +85,7 @@ export default function App({ account = null, admin = false }) {
 
   // ---- the Find fund name page: it takes over the whole page; the chosen fund is handed to whichever box asked for it ----
   const [finding, setFinding] = useState(false);
+  const [importing, setImporting] = useState(false);   // V91: the Import transactions page (it takes over the page like Find fund name)
   const pickRef = useRef(null), focusRef = useRef(null), scrollRef = useRef(0);
   // onPick(name) puts the fund into the asking box; focusId is that box's id (focused again when you come back)
   const openFinder = (onPick, focusId) => { pickRef.current = onPick; focusRef.current = focusId; scrollRef.current = scrollY; setFinding(true); };
@@ -102,6 +104,14 @@ export default function App({ account = null, admin = false }) {
   const applyImport = (imported) => {
     clear(imported);   // new list, and the earlier results are cleared
     setStatus('Imported ' + imported.length + ' SIP line(s). The earlier list and results were cleared; click Calculate.' + (account ? ' Use Update my saved list to keep it in your account.' : ''));
+  };
+  // V91: Confirm on the Import transactions page. The reviewed rows are added to the list (or replace it). Nothing is saved by this itself: in an account
+  // the new lines blink until Update my saved list; the earlier results are cleared, so click Calculate.
+  const applyImported = (list, mode) => {
+    const merged = mode === 'replace' ? list : [...entriesRef.current, ...list];
+    clear(merged); setImporting(false);
+    setStatus((mode === 'replace' ? 'Your list was replaced by ' : 'Added ') + list.length + ' row(s) from your statement. Click Calculate.' + (account ? ' Use Update my saved list to keep them in your account.' : ''));
+    setTimeout(() => window.scrollTo(0, 0), 0);
   };
   const upload = async (ev) => {
     const input = ev.target, file = input.files[0];
@@ -190,7 +200,7 @@ export default function App({ account = null, admin = false }) {
   // the main page stays mounted (so half-filled panels keep their text) but is hidden while the Find fund name page is open
   return (
     <>
-      <div id="mainpage" style={{ display: finding ? 'none' : undefined }}>
+      <div id="mainpage" style={{ display: finding || importing ? 'none' : undefined }}>
       <div className="bar" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0 }}>SIP Calculator{' '}
           {/* the local copy has no login; the hosted copy does (and shows Log out instead) */}
@@ -225,6 +235,9 @@ export default function App({ account = null, admin = false }) {
           <p className="muted">Or upload an Excel file (SIPs sheet, plus an optional Redemptions sheet; the template explains it):{' '}
             <input type="file" id="xl" accept=".xlsx" onChange={upload} />{' '}
             <a href="/api/template">Download template</a></p>
+          {/* V91: read a statement (CSV, Excel, JSON, PDF) and let the program work out the SIPs */}
+          <p className="muted" style={{ marginTop: 6 }}>Or import your transactions from a statement (CSV, Excel, JSON or PDF) and let the program work out the SIPs:{' '}
+            <button id="impBtn" className="b-blue" onClick={() => { window.scrollTo(0, 0); setImporting(true); }} title="Read a transaction statement and propose the rows for you to check">Import transactions</button></p>
         </div>
         <div className="brandcol" style={{ flex: '0 1 250px', width: 250, maxWidth: '100%', marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <img className="brand" src="/static/logo.png" alt="Mind of SIP by gdg" style={{ width: '100%', height: 'auto', borderRadius: 14 }} />
@@ -286,6 +299,7 @@ export default function App({ account = null, admin = false }) {
       {/* the disclaimer line, word for word as on the old classic page (retired in V69) */}
       <p id="disclaimer" className="neg" style={{ fontSize: 12, margin: '22px 4px 14px', lineHeight: 1.5, textAlign: 'center' }}>'Mind of SIP by gdg' is for information and tracking only and is not investment advice. Figures are estimates worked out from public NAV data (MFApi.in), without tax, exit load or stamp duty, and can differ from your fund statements. Past performance does not guarantee future returns.</p>
       </div>
+      {importing && <ImportPage existing={entries} openFinder={openFinder} hidden={finding} onClose={() => { setImporting(false); setTimeout(() => window.scrollTo(0, 0), 0); }} onConfirm={applyImported} />}
       <FundFinder open={finding} onClose={closeFinder} />
     </>
   );
