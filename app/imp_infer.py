@@ -89,6 +89,18 @@ def split_series(events):
             series.append([ev])
         else:
             best.append(ev)
+    # A SIP's FIRST instalment is often taken on the day it was registered, many days away from the SIP day that follows (11 Jun, then 22 Jul, 20 Aug ...).
+    # A lone instalment of the same amount, 3 to 7 weeks before the start of another series, is that first instalment: join them.
+    for single in [s for s in series if len(s) == 1]:
+        e1 = single[0]
+        for other in series:
+            if other is single or len(other) < 2:
+                continue
+            gap = (other[0]["d"] - e1["d"]).days
+            if 21 <= gap <= 50 and other[0]["amt"] == e1["amt"]:
+                other.insert(0, e1)
+                series.remove(single)
+                break
     return series
 
 
