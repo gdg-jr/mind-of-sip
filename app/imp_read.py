@@ -20,9 +20,9 @@ from datetime import date, datetime, timedelta
 class ImportProblem(Exception):
     """A problem the user can act on. code is a short key the page understands; message is shown as it is."""
 
-    def __init__(self, code, message):
+    def __init__(self, code, message, extra=None):
         super().__init__(message)
-        self.code, self.message = code, message
+        self.code, self.message, self.extra = code, message, extra or {}
 
 
 MAX_BYTES = 12 * 1024 * 1024      # a statement of 20 years is a few hundred kB; this is a generous cap for the small server
@@ -200,39 +200,116 @@ def _pdf_lines(data, password):
     return lines
 
 
-# One transaction line of a statement:  <date> <description...> <number> <number> <number> [<number>]
+# One transaction line of a statement:  <date> <description...> <number> <number> <number> [<number> ...]
 _DATE_TXT = r"(\d{1,2}[-/ .][A-Za-z]{3,9}[-/ .]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})"
 _NUM = r"\(?-?[\d,]+(?:\.\d+)?\)?"
 _TX_LINE = re.compile(r"^" + _DATE_TXT + r"\s+(.*?)\s+((?:" + _NUM + r"\s+){2,}" + _NUM + r")\s*$")
-# Lines that name a scheme in a CAS: "...Fund ... - Direct Growth - ISIN: INF... (Advisor: ...)" or just a line with Fund / Plan / Growth words.
+_DATE_ONLY = re.compile(r"^" + _DATE_TXT + r"\s*$")
+_DATE_START = re.compile(r"^" + _DATE_TXT + r"\s+\S")
+_NUMS_ONLY = re.compile(r"^(?:" + _NUM + r"\s+){2,}" + _NUM + r"\s*$")
+_ISIN = re.compile(r"INF[A-Z0-9]{9}")      # an ISIN is 12 characters: INF + 9
+# HDFC / CAMS print the full instalment under a charged one: "Gross Amount: Rs.1000/-; Transaction Charges Levied 25.00" (975 + 25 = 1000).
+_GROSS = re.compile(r"gross\s*amount\s*:?\s*(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d+)?)", re.I)
+# Words that make a line a possible scheme name when the statement has NO ISIN codes at all (otherwise only ISIN lines are used).
 _SCHEME_HINT = re.compile(r"(fund|scheme|plan|growth|idcw|etf|fof|elss|nifty|sensex)", re.I)
-_SKIP_LINE = re.compile(r"(opening unit balance|closing unit balance|nav on|total cost value|market value|page \d|statement|registrar|folio no|pan:|kyc|email|mobile|^date\b|transaction\b.*amount)", re.I)
+_SKIP_LINE = re.compile(r"(opening unit balance|closing unit balance|opening balance|closing balance|nav on|total cost value|market value|page \d|statement|registrar|folio no|pan:|kyc|email|mobile|"
+                        r"distributor|^date\b|transaction\b.*amount|continued)", re.I)
+
+
+def _scheme_name(ln):
+    """'4008 / HDFC Large Cap Fund - Regular Plan - Growth* - INF179K01BE2 UCC : MFHDFC0020' -> 'HDFC Large Cap Fund - Regular Plan - Growth'.
+    Also the CAMS form 'B64G-SBI Large Cap Fund - Direct Plan - Growth - ISIN: INF...(Advisor: ...)'."""
+    s = _ISIN.split(ln)[0]
+    s = re.split(r"\s*-?\s*ISIN\b", s, flags=re.I)[0]
+    s = re.sub(r"^\s*[A-Za-z0-9]{1,8}\s*/\s*", "", s)                                            # a fund-house code and slash in front: "4008 / "
+    s = re.sub(r"^(?=[A-Z0-9]*\d)[A-Z0-9]{2,8}\s*-\s*(?=[A-Za-z])", "", s)                       # a registrar code in front, such as "B64G-" (it has a digit)
+    s = re.sub(r"\(\s*(advisor|formerly|erstwhile|non-demat|demat).*?\)\s*$", "", s, flags=re.I)
+    return s.strip(" -:*")
+
+
+def _layout(nums):
+    """Which printed number is the amount, the units and the NAV. The layouts seen: HDFC = amount, NAV, price, units, balance (5);
+    CAMS = amount, units, price, balance (4); amount, units, price (3). The layout whose units x NAV matches the amount best is used."""
+    vals = [parse_number(x) for x in nums]
+    n = len(vals)
+    cands = [(3, 1)] if n >= 5 else []                     # (units index, nav index)
+    cands += [(1, 2)] if n >= 3 else []
+    best = None
+    for ui, ni in cands:
+        if ui < n and ni < n and vals[0]:
+            err = abs(abs(vals[0]) - abs(vals[ui] * vals[ni])) / abs(vals[0])
+            if best is None or err < best[0]:
+                best = (err, ui, ni)
+    ui, ni = (best[1], best[2]) if best else (1, 2)
+    return nums[0], nums[ui], nums[ni]
 
 
 def pdf_transactions(lines):
-    """Statement text lines -> (table rows with a header, notes). Rows are [date, scheme, type, amount, units, nav].
-    A line that starts with a date and ends with 3 or 4 numbers is a transaction: amount, units, price (and the unit balance).
-    The scheme is the last 'scheme-looking' line above it. Folio numbers and personal lines are skipped."""
+    """Statement text lines -> table rows with a header: [date, scheme, type, amount, units, nav].
+    A line that starts with a date and ends with 3 or more numbers is a transaction. The scheme is the last scheme header above it: a line with an ISIN code
+    (when the statement has any), else the last line that looks like a fund name. Personal lines (folio, PAN, e-mail, address) and the repeated page
+    header / footer lines are skipped. A transaction whose numbers wrapped onto the next line is joined first; when nothing is found that way, a
+    statement that prints every cell on its own line is tried."""
+    strict = any(_ISIN.search(l) for l in lines)
     rows, scheme = [["Date", "Scheme", "Type", "Amount", "Units", "NAV"]], ""
-    for ln in lines:
+    last = None
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        i += 1
+        if strict and _ISIN.search(ln) and not _TX_LINE.match(ln):
+            scheme, last = _scheme_name(ln), None
+            continue
         m = _TX_LINE.match(ln)
+        if not m and _DATE_START.match(ln) and i < len(lines) and _NUMS_ONLY.match(lines[i]) and not _TX_LINE.match(lines[i]):
+            m = _TX_LINE.match(ln + " " + lines[i])                # the numbers were wrapped onto the next line
+            if m:
+                i += 1
         if m:
             d, desc, nums = m.group(1), m.group(2), m.group(3).split()
-            if len(nums) >= 4:
-                amount, units, nav = nums[-4], nums[-3], nums[-2]        # the last one is the unit balance
-            else:
-                amount, units, nav = nums[-3], nums[-2], nums[-1]
+            amount, units, nav = _layout(nums)
             if scheme:
-                rows.append([d, scheme, desc, amount, units, nav])
+                last = [d, scheme, desc, amount, units, nav]
+                rows.append(last)
             continue
-        if _SKIP_LINE.search(ln) or re.match(r"^[\d,.\s()-]+$", ln):
+        g = _GROSS.search(ln)
+        if g and last is not None:
+            last[3] = g.group(1)                                     # the instalment before charges (975 + 25 charge -> 1,000)
+            last[2] = last[2] + " [gross]"
+            continue
+        if strict or _SKIP_LINE.search(ln) or re.match(r"^[\d,.\s()-]+$", ln):
             continue
         if _SCHEME_HINT.search(ln) and len(ln) > 12:
-            s = re.split(r"\s*-?\s*ISIN\b", ln, flags=re.I)[0]                      # drop "ISIN: INF..." and what follows
-            s = re.sub(r"\(\s*(advisor|formerly|erstwhile|non-demat|demat).*?\)\s*$", "", s, flags=re.I)
-            s = re.sub(r"^(?=[A-Z0-9]*\d)[A-Z0-9]{2,8}\s*-\s*(?=[A-Za-z])", "", s)       # a registrar code in front, such as "B64G-" (it has a digit)
-            scheme = s.strip(" -:")
-    return rows
+            scheme, last = _scheme_name(ln), None
+    if len(rows) > 1:
+        return rows
+    return _cell_per_line(lines, strict) or rows
+
+
+def _cell_per_line(lines, strict):
+    """Some PDFs give every table cell its own line: date, description, amount, NAV ... Gather the lines after each date line."""
+    rows, scheme, i = [["Date", "Scheme", "Type", "Amount", "Units", "NAV"]], "", 0
+    while i < len(lines):
+        ln = lines[i]
+        i += 1
+        if _ISIN.search(ln):
+            scheme = _scheme_name(ln)
+            continue
+        if not _DATE_ONLY.match(ln) or not scheme:
+            continue
+        desc, nums = [], []
+        while i < len(lines) and len(nums) < 5 and not _DATE_ONLY.match(lines[i]) and not _ISIN.search(lines[i]):
+            if re.match(r"^" + _NUM + r"$", lines[i].strip()):
+                nums.append(lines[i].strip())
+            elif not nums:
+                desc.append(lines[i])
+            else:
+                break
+            i += 1
+        if len(nums) >= 3 and desc:
+            a, u, n = _layout(nums)
+            rows.append([ln.strip(), scheme, " ".join(desc), a, u, n])
+    return rows if len(rows) > 1 else None
 
 
 # ---------------------------------------------------------------- header detection and cell parsing
@@ -379,10 +456,13 @@ def read_transactions(name, data, password=None, date_order="auto", mapping=None
     mode, grid = read_grid(name, data, password)
     note_pdf = False
     if mode == "lines":
-        grid, note_pdf = pdf_transactions(grid), True
+        text_lines = grid
+        grid, note_pdf = pdf_transactions(text_lines), True
         if len(grid) < 2:
-            raise ImportProblem("no_transactions", "I could not find transaction lines in that PDF. A statement with lines such as "
-                                "'01-Jan-2021  SIP Purchase  1,000.00  25.123  39.80' is needed. The CSV / Excel download from the same site is the safest.")
+            # show the lines that start with a date, so the person can see what the PDF text looks like (folio / name lines never start with a date)
+            sample = [l[:110] for l in text_lines if _DATE_START.match(l)][:8]
+            raise ImportProblem("no_transactions", "I could not find transaction lines in that PDF. I look for a fund name line (with its ISIN code) followed by lines that start with a date "
+                                "and end with the amount, NAV and units. The CSV / Excel download from the same site is the safest.", {"sample_lines": sample, "line_count": len(text_lines)})
     if len(grid) > MAX_ROWS:
         grid = grid[:MAX_ROWS]
     hi, mp = find_header(grid, mapping)

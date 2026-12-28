@@ -161,3 +161,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 ## Updating to V91
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). **Two new Python packages** (`pypdf`, `xlrd`, in `requirements.txt`): `update.sh` installs the requirements, so watch its output for them. No database change. Check: the main page has **Import transactions**; a CSV statement opens the review page.
+
+## Updating to V91.1
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No new packages, no database change. Check: the header says V91.1 and an HDFC Mutual Fund account statement PDF is read on the Import transactions page.

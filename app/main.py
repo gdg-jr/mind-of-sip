@@ -31,7 +31,7 @@ if ACCOUNTS:
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V91"
+VERSION = "V91.1"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # The shared-password gate (login page + a check that every request is signed in). Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -294,7 +294,7 @@ async def import_analyse(file: UploadFile = File(...), password: str = Form(""),
                 extra = {"columns": [str(c) if c not in (None, "") else f"(column {i + 1})" for i, c in enumerate(hdr)], "header_row": hi or 0}
             except Exception:
                 pass
-        raise HTTPException(400, {"code": e.code, "message": e.message, **extra})
+        raise HTTPException(400, {"code": e.code, "message": e.message, **extra, **e.extra})
     except HTTPException:
         raise
     except Exception:

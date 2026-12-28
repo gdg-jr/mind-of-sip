@@ -595,3 +595,14 @@ A new **Import transactions** button (card 1, under the Excel upload) opens a fu
 - Endpoint: `POST /api/import/analyse` (file, password, date_order, mapping). Tests: `test_import.py` (made-up data only; CSV, Excel, JSON, TSV, PDF plain and encrypted, month-first dates, no type column, step-ups, two SIPs) and `ui81.py`.
 - Limits: PDFs are read as text lines (a date, a description and 3–4 numbers); layouts I have not seen may need the CSV / Excel download instead. A SIP's own start / day can differ from the statement by a few days because statements show the allotment date. A redemption is kept on one row of the fund. No database change.
 - The move to normalised tables is now **V92** (not started; it will also need a table for top-ups).
+
+## V91.1: statements in the HDFC layout (and other AMC account statements)
+
+Found with a real HDFC Mutual Fund "Account Statement" PDF (V91 said it found no transaction lines):
+- **Scheme header** is recognised by its ISIN code even without the word "ISIN" (`4008 / HDFC Large Cap Fund - Regular Plan - Growth* - INF179K01BE2 UCC : ...`); the fund-house code in front and the `*` are removed. When a statement has ISIN lines, ONLY those name a fund, so page headers and footers ("MFD* is Mutual Fund Distributor", "THANK YOU FOR INVESTING WITH ... MUTUAL FUND") can never be taken for one.
+- **Number columns**: HDFC prints Amount, NAV, Price, Units, Balance (5); CAMS prints Amount, Units, Price, Balance (4). The layout whose units x NAV matches the amount is used (`_layout`).
+- **Gross amount**: the line under a charged instalment ("Gross Amount: Rs.1000/-; Transaction Charges Levied 25.00") gives the real instalment: 975 + 25 charges = 1,000. This is also why some statements show 975 for a 1,000 SIP.
+- **First instalment**: taken on the registration day, often far from the SIP day that follows (11 Jun, then 22 Jul, 20 Aug ...). A lone instalment of the same amount 3 to 7 weeks before a series is now joined to it, with a note.
+- Transactions whose numbers wrapped onto the next line are joined; a PDF that prints every cell on its own line is tried as a second method.
+- When a PDF still cannot be read, the page now shows the lines that start with a date, so the layout can be seen and the reader adjusted.
+- Tests: an HDFC-style statement in `test_import.py` (made up), and the unreadable-PDF message in `ui81.py`.
