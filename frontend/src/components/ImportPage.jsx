@@ -24,6 +24,7 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
   const [order, setOrder] = useState('auto');             // date order: auto | dmy | mdy
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [sampleLines, setSampleLines] = useState([]);              // lines of a PDF that start with a date, shown when no transactions were found
   const [cols, setCols] = useState(null);                 // {columns, header_row} when the columns could not be found by themselves
   const [map, setMap] = useState({});                     // the user's own column choice {field: index}
   const [data, setData] = useState(null);                 // the server's answer
@@ -38,7 +39,7 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
   // ---- step 1 -> 2: send the file, show the answer
   const analyse = async (over = {}) => {
     if (!file) { setErr('Choose a statement file first.'); return; }
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setSampleLines([]);
     const fd = new FormData();
     fd.append('file', file);
     fd.append('password', over.password !== undefined ? over.password : password);
@@ -52,7 +53,7 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
         const d = j.detail && typeof j.detail === 'object' ? j.detail : { message: typeof j.detail === 'string' ? j.detail : 'The file could not be read.' };
         setNeedPw(d.code === 'password_required' || d.code === 'password_wrong');
         if (d.code === 'need_mapping') { setCols({ columns: d.columns || [], header_row: d.header_row || 0 }); setMap({}); }
-        setErr(d.message);
+        setErr(d.message); setSampleLines(d.sample_lines || []);
         return;
       }
       setNeedPw(false); setCols(null); setData(j);
@@ -156,6 +157,8 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
         <button id="imp_read" className="primary" disabled={busy || !file} onClick={() => analyse()}>{busy ? 'Reading…' : 'Read the file'}</button>
       </div>
       {err && <p id="imp_err" className="neg" role="alert" style={{ marginBottom: 0 }}>{err}</p>}
+      {sampleLines.length > 0 && <div id="imp_sample" className="muted" style={{ marginTop: 8 }}>Lines in the PDF that start with a date (this is what I could see):
+        <pre style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0', fontSize: 12 }}>{sampleLines.join('\n')}</pre></div>}
     </div>
   </>);
 
