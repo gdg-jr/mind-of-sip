@@ -610,3 +610,7 @@ Found with a real HDFC Mutual Fund "Account Statement" PDF (V91 said it found no
 ## V91.2: PDFs stored column by column
 
 Some statement PDFs (the real HDFC one) store a table column by column, so reading the text in file order gives scrambled lines: the units and NAV of a row come first, "SIP Purchase" and the amount last, and neighbouring cells touch ("1.942SIP Purchase"). `imp_read._positional_lines` now places every piece of text by its x / y position on the page (via pypdf's `visitor_text`), groups pieces with nearly the same y into one row, and reads each row left to right. Rotated text is left out. If a page gives no positions, the old plain-text order is used. The rest of the reader (ISIN headers, layouts, gross-amount lines) is unchanged. Test: a made-up PDF stored column by column in `test_import.py`.
+
+## V91.3: the save / log-out notices are real pop-ups
+
+The "Updated", "Unsaved changes" and "Import differs" notices (`SaveWindows.jsx`) were missing from the CSS rule that makes a window a fixed overlay (`styles.css`), so they were drawn as plain blocks at the very bottom of the page. They are now fixed over the whole screen, centred, with the rest of the page dimmed (z-index 70, above any other open window). `Modal` has a new `lockBackdrop` prop: a click on the dark layer no longer closes these three, so they must be answered with a button.

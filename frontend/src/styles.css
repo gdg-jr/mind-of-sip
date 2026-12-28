@@ -1,8 +1,12 @@
 /* Copied unchanged from the <style> block of app/static/index.html (the classic page), so both pages look the same.
    While both pages exist, a change to a shared style has to be made in both places. */
   /* Pop-up windows (Holidays, Guide, Projection): a dark layer over the page with the window centred. */
-  #holmodal, #guidemodal, #projmodal, #sitesmodal, #recalcmodal, #acctmodal, #adminmodal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); align-items: center; justify-content: center;
+  #holmodal, #guidemodal, #projmodal, #sitesmodal, #recalcmodal, #acctmodal, #adminmodal, #savedmodal, #logoutmodal, #importmodal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); align-items: center; justify-content: center;
     padding: var(--bar-gap) 0; box-sizing: border-box; }
+  /* V91.3: the three small notices (list saved, unsaved changes at log out, import differs) were missing from the rule above, so they were drawn as plain
+     blocks at the very bottom of the page, out of sight. Now they are pop-ups like the other windows: fixed over the whole screen, centred, with the rest of the page
+     dimmed behind them. They sit above any other open window (z-index 70) and the dimming is a little darker, so the message cannot be missed. */
+  #savedmodal, #logoutmodal, #importmodal { z-index: 70; background: rgba(0,0,0,.6); }
   /* Colour variables. The brightness slider (script in the head) overwrites these at run time; these are the Bright defaults, followed by the Dark set. */
   :root {
     color-scheme: light;
