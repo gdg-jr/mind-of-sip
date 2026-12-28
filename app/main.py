@@ -29,7 +29,7 @@ if ACCOUNTS:
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V89"
+VERSION = "V90"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # The shared-password gate (login page + a check that every request is signed in). Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -49,6 +49,8 @@ RED_COLUMNS = ["SIP #", "Fund Name", "Action", "Date", "Amount (blank = entire h
 PAUSE_COLUMNS = ["SIP #", "Fund Name", "Paused From", "Resume On (blank = until resumed)", "Months"]
 # Sheet "Date changes": one SIP instalment bought on another day than the schedule says (changed in the Transactions table).
 MOVE_COLUMNS = ["SIP #", "Fund Name", "Scheduled Date", "New Date"]
+# Sheet "Top-ups" (V90): one-time extra investments into a running SIP.
+TOPUP_COLUMNS = ["SIP #", "Fund Name", "Date", "Amount"]
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 # Text of the "Read me" sheet added to every exported workbook (one list = one row).
 README_LINES = [
@@ -74,6 +76,9 @@ README_LINES = [
     [""],
     ["Sheet Date changes (optional): one instalment of a SIP bought on a different day than its schedule says."],
     ["  Scheduled Date = the day the schedule gives (before any weekend / holiday shift). New Date = the day it was really bought."],
+    [""],
+    ["Sheet Top-ups (optional): a one-time extra investment into a SIP, on a date you choose (Actions > Top-up)."],
+    ["  SIP # = the SIP it tops up. Date = the day it was invested. Amount = the rupee amount. It is not counted as an installment."],
 ]
 
 
@@ -103,6 +108,12 @@ class Redemption(BaseModel):
     switch_to: Optional[str] = None     # id of the entry that receives the money
 
 
+# V90: one top-up of a running SIP: a one-time extra investment into the same fund on a date of the person's choice.
+class Topup(BaseModel):
+    date: str
+    amount: float
+
+
 # One pause of a SIP: no instalments from paused_from until resume_on.
 class Pause(BaseModel):
     paused_from: str                    # first date with no installment
@@ -123,6 +134,7 @@ class Entry(BaseModel):
     end_date: Optional[str] = None      # blank / None = SIP is still running
     redemptions: list[Redemption] = []
     pauses: list[Pause] = []
+    topups: list[Topup] = []             # V90: extra one-time investments into this SIP (Actions > Top-up)
     switched_from: Optional[str] = None
     # One-off date changes to single SIP instalments: {scheduled date: new date}, both as YYYY-MM-DD (see calculate_entry)
     moves: dict[str, str] = {}
@@ -296,7 +308,7 @@ async def upload(file: UploadFile = File(...)):
             "id": rid(no), "kind": "sip", "fund_name": str(get(row, "name")),
             "start_year": int(get(row, "year")), "start_month": int(get(row, "month")),
             "day_of_month": int(get(row, "day")), "amount": _num(get(row, "amount")),
-            "end_date": _iso(get(row, "end")), "redemptions": [], "pauses": [], "switched_from": None, "moves": {},
+            "end_date": _iso(get(row, "end")), "redemptions": [], "pauses": [], "topups": [], "switched_from": None, "moves": {},
         }
         kind_text = str(get(row, "type") or "").strip().lower()
         if kind_text.startswith("lump"):       # one investment on the date given; no end date, keeps its Amount
@@ -323,6 +335,18 @@ async def upload(file: UploadFile = File(...)):
             if end is None and months:
                 end = calc.add_months(date.fromisoformat(start), months).isoformat()
             tgt["pauses"].append({"paused_from": start, "resume_on": end, "months": months})
+
+    # Optional sheet (V90): top-ups of a SIP, attached to the SIP whose # they name.
+    if "Top-ups" in wb.sheetnames:
+        ts = wb["Top-ups"]
+        c4 = _cols(ts, {"src": ["sip#"], "date": ["date"], "amount": ["amount"]})
+        for row in ts.iter_rows(min_row=2, values_only=True):
+            g = lambda k: row[c4[k]] if k in c4 and c4[k] < len(row) else None
+            if not row or g("src") in (None, "") or not g("date") or not _num(g("amount")):
+                continue
+            tgt = entries.get(int(g("src")))
+            if tgt is not None and tgt["kind"] == "sip":
+                tgt["topups"].append({"date": _iso(g("date")), "amount": _num(g("amount"))})
 
     # Optional sheet: date changes of single instalments, attached to the SIP whose # they name.
     if "Date changes" in wb.sheetnames:
@@ -383,7 +407,7 @@ def _xlsx_response(wb: Workbook, filename: str):
 
 
 # Build the export workbook: sheets SIPs, Redemptions, Pauses and a Read me, with column widths and date / rupee formats.
-def _workbook(rows, redemptions, pauses=(), moves=()):
+def _workbook(rows, redemptions, pauses=(), moves=(), topups=()):
     """rows: SIPs-sheet rows (without #); redemptions / pauses: rows of those sheets."""
     wb = Workbook()
     ws = wb.active
@@ -428,6 +452,17 @@ def _workbook(rows, redemptions, pauses=(), moves=()):
         for col in "CD":
             for cell in mv[col][1:]:
                 cell.number_format = "yyyy-mm-dd"
+    if topups:                                     # like Date changes: the sheet only exists when there is something in it
+        tp = wb.create_sheet("Top-ups")
+        tp.append(TOPUP_COLUMNS)
+        for r in topups:
+            tp.append(r)
+        for col, width in zip("ABCD", (7, 48, 12, 14)):
+            tp.column_dimensions[col].width = width
+        for cell in tp["C"][1:]:
+            cell.number_format = "yyyy-mm-dd"
+        for cell in tp["D"][1:]:
+            cell.number_format = report.indian_format(cell.value)
     info = wb.create_sheet("Read me")
     for line in README_LINES:
         info.append(line)
@@ -440,11 +475,14 @@ def _workbook(rows, redemptions, pauses=(), moves=()):
 def export(entries: list[Entry]):
     """Export the list in the same layout the upload expects."""
     no_of = {e.id: i for i, e in enumerate(entries, start=1) if e.id}
-    rows, reds, pauses, moves = [], [], [], []
+    rows, reds, pauses, moves, topups = [], [], [], [], []
     for i, e in enumerate(entries, start=1):
         for old, new in sorted(e.moves.items()):
             if e.kind == "sip":
                 moves.append([i, e.fund_name, calc.parse_end_date(old), calc.parse_end_date(new)])
+        for t in e.topups:
+            if e.kind == "sip":
+                topups.append([i, e.fund_name, calc.parse_end_date(t.date), t.amount])
         for p in e.pauses:
             pauses.append([i, e.fund_name, calc.parse_end_date(p.paused_from),
                            calc.parse_end_date(p.resume_on), p.months])
@@ -462,7 +500,7 @@ def export(entries: list[Entry]):
             reds.append([i, e.fund_name, "Switch" if to_no else "Redeem",
                          calc.parse_end_date(r.date), r.amount, to_no,
                          next((x.fund_name for x in entries if x.id == r.switch_to), None)])
-    return _xlsx_response(_workbook(rows, reds, pauses, moves), "my_sips.xlsx")
+    return _xlsx_response(_workbook(rows, reds, pauses, moves, topups), "my_sips.xlsx")
 
 
 # A sample workbook with every feature (SIP, redeem, switch, pause) that users can download, fill in and upload.
@@ -483,7 +521,8 @@ def template():
         [3, "SBI Bluechip Fund Direct Growth", "Switch", date(2023, 9, 1), 5000, None, "Parag Parikh Flexi Cap Fund Direct Growth"],
     ]
     pauses = [[2, "Parag Parikh Flexi Cap Fund Direct Growth", date(2024, 3, 1), date(2024, 6, 1), 3]]
-    return _xlsx_response(_workbook(rows, reds, pauses), "sip_template.xlsx")
+    topups = [[1, "HDFC Flexi Cap Fund Direct Growth", date(2024, 11, 20), 25000]]      # V90: a one-time extra investment into SIP 1
+    return _xlsx_response(_workbook(rows, reds, pauses, topups=topups), "sip_template.xlsx")
 
 
 # Narrow a results object to one institution or fund (the page's Show / Fund view) before exporting; unknown names become HTTP 400.

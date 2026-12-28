@@ -87,6 +87,7 @@ const recKey = (r) => [r.entry_id, r.type, r.date, r.scheduled || '', r.units].j
 const TX_NOTE = {
   buy: 'Only this one instalment is bought on the new day. Your SIP line itself does not change.',
   lump: 'This is the date of the lumpsum investment.',
+  topup: 'This is the date of the top-up (a one-time extra investment into this SIP). The monthly instalments do not change.',
   switch: 'A switch has two sides: the redemption and the switch-in both move to the new date.',
   redeem: 'This is the date of the redemption.',
 };
@@ -119,7 +120,7 @@ export function TxTable({ recs, onDate, onRecalc }) {
   const bar = recs.length > PAGE_SIZES[0];
   const open = (r) => { setEditing(recKey(r)); setVal(r.date); setErr(''); };
   const save = (r) => { const e = onDate(r, val); if (e) setErr(e); else setEditing(null); };
-  const kind = (r) => (r.type === 'buy' && !r.lump ? 'buy' : r.type === 'buy' ? 'lump' : r.type === 'redeem' ? 'redeem' : 'switch');
+  const kind = (r) => (r.type === 'buy' && r.topup ? 'topup' : r.type === 'buy' && !r.lump ? 'buy' : r.type === 'buy' ? 'lump' : r.type === 'redeem' ? 'redeem' : 'switch');
   return <>
     {bar ? <PageBar id="txbar" n={recs.length} size={size} setSize={setSize} page={cur} setPage={setPage} pages={pages} onRecalc={onRecalc} />
       : onRecalc && <div className="bar" style={{ margin: '4px 0' }}><RecalcButton onClick={onRecalc} /></div>}   {/* short list: just the Recalc button, on the right */}
@@ -130,7 +131,7 @@ export function TxTable({ recs, onDate, onRecalc }) {
           <td>{r.date}{r.scheduled && (r.moved
             ? <> <span className="muted" title="You changed this instalment's date. Edit date puts it back.">(moved from {r.scheduled})</span></>
             : <> <span className="muted" title="Due on a weekend or holiday, so it happened on the next working day">(due {r.scheduled})</span></>)}</td>
-          <td>{r.row}</td><td style={{ textAlign: 'left' }}>{r.fund}</td><td>{r.lump && r.type === 'buy' ? 'Lumpsum' : (typeLabel[r.type] || r.type)}</td>
+          <td>{r.row}</td><td style={{ textAlign: 'left' }}>{r.fund}</td><td>{r.topup && r.type === 'buy' ? 'Top-up' : r.lump && r.type === 'buy' ? 'Lumpsum' : (typeLabel[r.type] || r.type)}</td>
           <td style={{ textAlign: 'left' }}>{r.peer_fund ? r.peer_fund + ' (#' + r.peer_row + ')' : ''}</td>
           <td>{r.nav_date}</td><td>{inr(r.amount)}</td><td>{r.nav}</td><td>{r.units}</td>
           <td><button className="txedit" onClick={() => (isEd ? setEditing(null) : open(r))} title="Change the date of this transaction">Edit date</button></td></tr>;

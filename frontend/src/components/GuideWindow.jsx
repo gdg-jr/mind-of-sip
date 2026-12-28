@@ -33,6 +33,7 @@ export default function GuideWindow({ onClose }) {
     </ul></details>
     <details><summary>2. SIPs to calculate: the gear (Actions) menu on each row</summary><ul className="guide">
       <li><b>Edit</b>: change the fund, start month and year, day or amount. The end date is changed with Stop or Pause instead. The results update by themselves.</li>
+      <li><b>Top-up</b> (ongoing SIPs): add a one-time extra investment on a date you choose. It stays in this row, counts as money invested, is not an installment, and shows as <b>Top-up</b> in Transactions (Edit date works on it). Remove it with the ✕ under the row.</li>
       <li><b>Redeem</b>: take money out on a date, either the entire holding or a precise amount.</li>
       <li><b>Switch</b>: move money from this fund into another on a date. A <i>Switch-in</i> line for the new fund appears automatically; use <b>Find fund name</b> inside the panel to pick it.</li>
       <li><b>Stop</b>: the SIP ended on a date. It keeps its units, which are still valued at today's NAV. The row shows as Stopped. Use the ✕ under the row if you stopped it by mistake.</li>

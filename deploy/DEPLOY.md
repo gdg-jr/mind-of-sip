@@ -153,3 +153,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change. Check: the Results tables show Withdrawn, Switch in and Switch out; the Charts tab says Withdrawn.
 
+
+## Updating to V90
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No database change (top-ups are stored inside the row's JSON). Check: an ongoing SIP's Actions menu has **Top-up**; adding one shows a line under the row and a "Top-up" transaction.

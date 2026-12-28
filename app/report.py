@@ -10,6 +10,8 @@ from openpyxl.styles import Alignment, Font, PatternFill
 # Screen type codes -> the words used in the Excel / PDF.
 def type_label(r):
     """Transaction type as shown to people: a Lumpsum line's one-time buy reads 'Lumpsum', not 'Buy'."""
+    if r["type"] == "buy" and r.get("topup"):
+        return "Top-up"                    # V90: a one-time extra investment into a running SIP
     return "Lumpsum" if r.get("lump") and r["type"] == "buy" else TYPE.get(r["type"], r["type"])
 
 

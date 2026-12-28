@@ -3,7 +3,7 @@ import GearIcon from './GearIcon.jsx';
 import RowPanel from './RowPanel.jsx';
 import { inr } from '../format.js';
 import { isSwitchIn, isLump, lumpDate, nameOf, isStopped, livePause, pausedTip, openPause, todayStr, groupPick,
-  undoStop, removePause, removeEntry, removeRedemption, removeGroup, sorted } from '../entries.js';
+  undoStop, removePause, removeEntry, removeRedemption, removeTopup, removeGroup, sorted } from '../entries.js';
 
 // Card 2, "SIPs to calculate": the list, the Actions menu of each row and the three Remove all buttons.
 // The rows are always shown sorted (active SIPs first, then by fund name), as on the old classic page (retired in V69).
@@ -109,6 +109,10 @@ export default function SipList({ unsaved, entries, change, clear, status, say, 
       <tr key={e.id + 'r' + k} className="sub"><td colSpan={7}>
         ↳ {r.switch_to ? <>Switch to <b>{nameOf(entries, r.switch_to)}</b></> : 'Redeem'} on {r.date} — {r.amount == null ? 'entire holding' : inr(r.amount)}{' '}
         <button className="xbtn" onClick={() => change(removeRedemption(entries, e.id, k).list)}>✕</button></td></tr>));
+    (e.topups || []).forEach((t, k) => body.push(
+      <tr key={e.id + 't' + k} className="sub"><td colSpan={7}>
+        ↳ Top-up on {t.date} — {inr(t.amount)}{t.date > todayStr() ? ' (not invested yet)' : ''}{' '}
+        <button className="xbtn" onClick={() => change(removeTopup(entries, e.id, k).list)} title="Remove this top-up">✕</button></td></tr>));
     if (panel && panel.id === e.id) body.push(<RowPanel key={e.id + 'panel'} e={e} mode={panel.mode} entries={entries} done={done} close={() => setPanel(null)} openFinder={openFinder} />);
   });
 
@@ -134,6 +138,7 @@ export default function SipList({ unsaved, entries, change, clear, status, say, 
           return <>
             {item('Edit', 'b-plain', () => toggle(e.id, 'edit'), 'Change the fund, start, day or amount. Use Stop or Pause for the end date.')}
             {item('Redeem', 'b-blue', () => toggle(e.id, 'redeem'), 'Take money out on a date')}
+            {!one && !isStopped(e) && item('Top-up', 'b-green', () => toggle(e.id, 'topup'), 'Add a one-time extra investment to this SIP')}
             {item('Switch', 'b-yellow', () => toggle(e.id, 'switch'), 'Move the holding into another fund')}
             {!one && !isStopped(e) && item('Stop', 'b-red', () => toggle(e.id, 'stop'), 'Set an end date: no installments after it')}
             {!one && !isStopped(e) && (openPause(e)

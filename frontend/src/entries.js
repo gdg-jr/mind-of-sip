@@ -161,6 +161,22 @@ export function applyRedeem(list, id, mode, v) {
   return { list: l };
 }
 
+// V90: Top-up = a one-time extra investment into a running SIP, kept in the row's own 'topups' list ({date, amount}), oldest first.
+// A date before the SIP's start is refused (there is no fund holding yet); a future date is allowed and simply waits until it arrives.
+export function applyTopup(list, id, v) {
+  if (!v.date) return { error: 'Pick the date of the top-up.' };
+  const amt = +v.amount;
+  if (!(amt > 0)) return { error: 'Enter the top-up amount (above zero).' };
+  const l = copy(list), e = byId(l, id), start = `${e.start_year}-${pad2(e.start_month)}-${pad2(Math.min(+e.day_of_month, 28))}`;
+  if (v.date < start) return { error: `The top-up cannot be before this SIP starts (${e.start_month}/${e.start_year}).` };
+  if (e.end_date && v.date > e.end_date) return { error: `The SIP ended on ${e.end_date}; a top-up must be on or before that day.` };
+  e.topups = e.topups || [];
+  e.topups.push({ date: v.date, amount: amt });
+  e.topups.sort((a, b) => a.date.localeCompare(b.date));
+  return { list: l };
+}
+export function removeTopup(list, id, k) { const l = copy(list); byId(l, id).topups.splice(k, 1); return { list: l }; }
+
 // Removing one entry also removes the rows it fed (switch-ins) and the switch line on the fund it came from
 function dropEntry(l, id) {
   const e = byId(l, id); if (!e) return l;
@@ -196,6 +212,12 @@ export function setTxDate(list, rec, date) {
   const l = copy(list), e = byId(l, rec.entry_id);
   if (!e) return { error: 'That SIP line is no longer in your list.' };
   const sortReds = (x) => x.redemptions.sort((p, q) => p.date.localeCompare(q.date));
+  if (rec.type === 'buy' && rec.topup) {                                                       // V90: a top-up: its own date changes
+    const key = rec.scheduled || rec.date, t = (e.topups || []).find((x) => x.date === key);   // (scheduled = the day chosen, when it was shifted to a working day)
+    if (!t) return { error: 'Could not find that top-up.' };
+    t.date = date; e.topups.sort((p, q) => p.date.localeCompare(q.date));
+    return { list: l };
+  }
   if (rec.type === 'buy' && !rec.lump) {
     const key = rec.scheduled || rec.date;
     e.moves = e.moves || {};

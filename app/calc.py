@@ -626,6 +626,14 @@ def calculate_entry(e, by_id, today):
                 buys.append((nd, amount, False, d))   # (date to buy on, amount, internal, scheduled date)
             else:
                 buys.append((d, amount, False, d))
+    # V90: Top-ups. A top-up is a one-time extra investment into this SIP's fund on a date the person chose ({date, amount} in e["topups"]).
+    # It is bought like a lumpsum (next working day's NAV, ignored while not yet reached) but belongs to this row: it counts as money put in
+    # (invested / gain / XIRR), is NOT an instalment (not counted in total_sips, not affected by pauses or date moves) and is labelled "Top-up".
+    if not lumpsum:
+        for t in e.get("topups") or []:
+            td, ta = parse_end_date(t.get("date")), t.get("amount")
+            if td is not None and ta and float(ta) > 0 and td <= today:
+                buys.append((td, float(ta), False, td, True))
     # Institution of an entry: the fund house from MFApi, or the first word of the scheme name if that is missing.
     inst_of = lambda x: x["_house"] or x["_scheme"]["schemeName"].split()[0]
     own_inst = inst_of(e)
@@ -633,7 +641,9 @@ def calculate_entry(e, by_id, today):
     # a switch within the same institution is not money entering or leaving it
     switch_in_external = bool(src) and "_error" not in src and inst_of(src) != own_inst
     # Step 2: turn each purchase into units at the right NAV. 'internal' = money that arrived by a switch.
-    for d, amt, internal, scheduled in buys:
+    for b in buys:
+        d, amt, internal, scheduled = b[:4]
+        is_topup = len(b) > 4          # the fifth item marks a top-up (see above)
         moved = scheduled != d and not internal      # the user moved this instalment to another day
         if internal:                       # a switch-in follows the redemption's date and NAV rule
             hit = nav_on_or_before(navs, d)
@@ -647,7 +657,7 @@ def calculate_entry(e, by_id, today):
         # Units are rounded to 4 decimals, like real statements.
         units = round(amt / nav, 4)
         # "lump" marks the one-time buy of a Lumpsum line, so screens and reports can call it "Lumpsum" instead of "Buy"
-        events.append({"type": "switch_in" if internal else "buy", "lump": bool(lumpsum), "date": d.isoformat(),
+        events.append({"type": "switch_in" if internal else "buy", "lump": bool(lumpsum), "topup": is_topup, "date": d.isoformat(),
                        "scheduled": scheduled.isoformat() if scheduled != d else None,
                        "moved": moved,        # True = the date was changed by hand (shown as "moved from ..." instead of "due ...")
                        "nav_date": nd.isoformat(), "amount": round(amt, 2), "nav": nav,
@@ -727,7 +737,7 @@ def calculate_entry(e, by_id, today):
     stopped = bool(end_date and end_date < today)
     active_sip = (not lumpsum) and not stopped and not now_paused
     # ---- SIP info: previous / next SIP date for a running SIP, and the instalment count
-    sip_buys = [ev for ev in events if ev["type"] == "buy"]
+    sip_buys = [ev for ev in events if ev["type"] == "buy" and not ev.get("topup")]   # instalments only; top-ups are not instalments
     prev_sip = next_sip = next_due = planned = next_why = first_sip = None
     if not lumpsum and sip_buys:      # first and last instalment made, for running and dormant SIPs alike
         first_sip, prev_sip = sip_buys[0]["date"], sip_buys[-1]["date"]

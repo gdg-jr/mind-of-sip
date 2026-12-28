@@ -573,5 +573,13 @@ With it on, people sign in with an **email and password** (open sign-up, which t
 - **Charts tab:** the By-institution table says **Withdrawn**, **Switch in**, **Switch out** (was Redeemed / Switched in / Switched out); "Redeemed as cash" in the figures is now "Withdrawn as cash".
 - **Results tab:** the single "Redeemed" column (cash PLUS money switched out) is replaced by the same three columns in every table that has the money group: the Combined / institution / fund summary line, the Funds table and the SIP-row tables. Withdrawn = cash only (`cash_redeemed`, or `redeemed - switched_out` for a fund or a row); `combine()` in `calc.py` now also returns `cash_redeemed`, `switched_in`, `switched_out`. `Tables.jsx` (`HEAD`, `NumCells`, `withdrawn`).
 - Not changed: the Excel / PDF report downloads (`report.py`) and the transaction labels ("Redeemed", "Switched out" on each transaction) keep their words. Test: `ui79.py`. No database change.
-- The move to normalised tables is now **V90** (not started).
+- The move to normalised tables is now **V91** (not started).
 
+
+## V90: Top-up
+
+- **Actions → Top-up** (only for ongoing SIPs): a one-time extra investment on a date you choose, kept **in the same SIP row** (field `topups[]` of the row, each `{date, amount}`; stored inside the row's JSON, so no database change). Works like a Lumpsum: bought at the NAV of that day (the next working day's NAV if it is not one), and added to Invested, gain and XIRR.
+- It is **not an instalment**: it is not counted in the number of SIPs, first / last / next SIP, and pauses, stops and moved instalments do not touch it. A future date waits until it arrives. A date before the SIP starts is refused.
+- Shown as a line under the row (`↳ Top-up on <date> — ₹amount`, ✕ removes it) and as type **Top-up** in Transactions, where **Edit date** moves it (`calc.py`: `topup` flag on the buy event; `entries.js`: `applyTopup`, `removeTopup`, `setTxDate`).
+- Excel: optional sheet **Top-ups** (SIP #, Fund Name, Date, Amount) in the export, template and upload; the Excel/PDF report shows the type "Top-up". Test: `ui80.py`.
+- The move to normalised tables is now **V91** (not started; it will also need a table for top-ups).
