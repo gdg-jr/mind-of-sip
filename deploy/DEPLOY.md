@@ -173,3 +173,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 ## Updating to V91.3
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No new packages, no database change. Check: the header says V91.3; "Update my saved list" shows its "Updated" message in the middle of the screen with the page dimmed.
+
+## Updating to V91.4
+
+Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No new packages, no database change. Check: the header says V91.4 and an Axis Mutual Fund account statement PDF is read on the Import transactions page.
