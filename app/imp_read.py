@@ -258,6 +258,10 @@ def _positional_lines(page):
 _DATE_TXT = r"(\d{1,2}[-/ .][A-Za-z]{3,9}[-/ .]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})"
 _NUM = r"\(?-?[\d,]+(?:\.\d+)?\)?"
 _TX_LINE = re.compile(r"^" + _DATE_TXT + r"\s+(.*?)\s+((?:" + _NUM + r"\s+){2,}" + _NUM + r")\s*$")
+# V92: statements that print the description FIRST and the date after it (Axis): "Net Systematic Investment-Mobile App (1/Perpetual) 15/12/2020 40.550000 15/12/2020 999.95 ...".
+# Everything after the first date must be numbers or further dates (the NAV date); a row with fewer than 3 numbers (the Gross and Stamp Duty lines, the SIP
+# registration table) is not a transaction.
+_TX_AFTER = re.compile(r"^([A-Za-z][^\d]*?(?:\([^)]*\))?[^\d]*?)\s+" + _DATE_TXT + r"\s+(.*)$")
 _DATE_ONLY = re.compile(r"^" + _DATE_TXT + r"\s*$")
 _DATE_START = re.compile(r"^" + _DATE_TXT + r"\s+\S")
 _NUMS_ONLY = re.compile(r"^(?:" + _NUM + r"\s+){2,}" + _NUM + r"\s*$")
@@ -278,24 +282,43 @@ def _scheme_name(ln):
     s = re.sub(r"^\s*[A-Za-z0-9]{1,8}\s*/\s*", "", s)                                            # a fund-house code and slash in front: "4008 / "
     s = re.sub(r"^(?=[A-Z0-9]*\d)[A-Z0-9]{2,8}\s*-\s*(?=[A-Za-z])", "", s)                       # a registrar code in front, such as "B64G-" (it has a digit)
     s = re.sub(r"\(\s*(advisor|formerly|erstwhile|non-demat|demat).*?\)\s*$", "", s, flags=re.I)
-    return s.strip(" -:*")
+    s = s.strip(" -:*")
+    # Axis: "Axis Large Cap Fund - Direct Growth( EF-DG) (Non - Demat)" and "... Growth (EFDGG) - :" -> a short upper-case code in brackets at the end is the fund house's own code
+    for _ in range(2):
+        s = re.sub(r"\(\s*[A-Z0-9][A-Z0-9 -]{1,10}\)\s*$", "", s).strip(" -:*")
+        s = re.sub(r"\(\s*(non\s*-?\s*demat|demat)\s*\)\s*$", "", s, flags=re.I).strip(" -:*")
+    return s
+
+
+def _tx_after(ln):
+    """'Net Systematic Investment-Mobile App 15/12/2020 40.55 15/12/2020 999.95 40.55 24.660 24.660' -> (date, description, [numbers]) or None."""
+    m = _TX_AFTER.match(ln)                                         # (no skip-word check here: "Mobile App" is part of Axis' own type text)
+    if not m:
+        return None
+    desc, d, rest = m.group(1).strip(), m.group(2), m.group(3)
+    rest = re.sub(_DATE_TXT, " ", rest)                             # the NAV date and any other date in the numbers
+    toks = rest.split()
+    if len(toks) < 3 or not all(re.fullmatch(_NUM, t) for t in toks):
+        return None
+    return d, desc, toks
 
 
 def _layout(nums):
     """Which printed number is the amount, the units and the NAV. The layouts seen: HDFC = amount, NAV, price, units, balance (5);
-    CAMS = amount, units, price, balance (4); amount, units, price (3). The layout whose units x NAV matches the amount best is used."""
+    CAMS = amount, units, price, balance (4); amount, units, price (3); Axis = NAV, amount, price, units, balance (5). The layout whose units x NAV matches the amount best is used."""
     vals = [parse_number(x) for x in nums]
     n = len(vals)
-    cands = [(3, 1)] if n >= 5 else []                     # (units index, nav index)
-    cands += [(1, 2)] if n >= 3 else []
+    # (amount index, units index, nav index). Axis (V92) = NAV, amount, price, units, balance.
+    cands = [(0, 3, 1), (1, 3, 0)] if n >= 5 else []
+    cands += [(0, 1, 2)] if n >= 3 else []
     best = None
-    for ui, ni in cands:
-        if ui < n and ni < n and vals[0]:
-            err = abs(abs(vals[0]) - abs(vals[ui] * vals[ni])) / abs(vals[0])
+    for ai, ui, ni in cands:
+        if max(ai, ui, ni) < n and vals[ai]:
+            err = abs(abs(vals[ai]) - abs(vals[ui] * vals[ni])) / abs(vals[ai])
             if best is None or err < best[0]:
-                best = (err, ui, ni)
-    ui, ni = (best[1], best[2]) if best else (1, 2)
-    return nums[0], nums[ui], nums[ni]
+                best = (err, ai, ui, ni)
+    ai, ui, ni = (best[1], best[2], best[3]) if best else (0, 1, 2)
+    return nums[ai], nums[ui], nums[ni]
 
 
 def pdf_transactions(lines):
@@ -321,6 +344,11 @@ def pdf_transactions(lines):
                 i += 1
         if m:
             d, desc, nums = m.group(1), m.group(2), m.group(3).split()
+        else:
+            ta = _tx_after(ln) if (scheme and strict) else None    # description first, date after it (Axis); only inside a fund's section
+            d, desc, nums = ta if ta else (None, None, None)
+            m = ta
+        if m:
             amount, units, nav = _layout(nums)
             if scheme:
                 last = [d, scheme, desc, amount, units, nav]
@@ -483,7 +511,7 @@ def parse_date(v, order):
 # ---------------------------------------------------------------- transaction type words
 # Order matters: the first rule that matches wins.
 TYPE_RULES = [
-    ("ignore", r"dividend|idcw|payout|reinvest|stamp|stt\b|tds\b|tax\b|charge|cheque|refund|rejected|failed|reversal|nfo\s*refund|bonus|consolidat|nomination|address|mobile|email"),
+    ("ignore", r"dividend|idcw|payout|reinvest|stamp|stt\b|tds\b|tax\b|charge|cheque|refund|rejected|failed|reversal|nfo\s*refund|bonus|consolidat|nomination|address|mobile\s*(?:no|number)|e-?mail"),
     ("switch_out", r"switch.{0,12}out|\bso\b|switch\s*over\s*out|transfer\s*out|stp\s*out|lateral\s*shift\s*out"),
     ("switch_in", r"switch.{0,12}in\b|\bsi\b|switch\s*over\s*in|transfer\s*in|stp\s*in|lateral\s*shift\s*in"),
     ("redeem", r"redemp|redeem|\bsell\b|withdraw|\bswp\b|repurchase|\bsale\b|exit"),

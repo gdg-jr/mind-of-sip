@@ -614,3 +614,13 @@ Some statement PDFs (the real HDFC one) store a table column by column, so readi
 ## V91.3: the save / log-out notices are real pop-ups
 
 The "Updated", "Unsaved changes" and "Import differs" notices (`SaveWindows.jsx`) were missing from the CSS rule that makes a window a fixed overlay (`styles.css`), so they were drawn as plain blocks at the very bottom of the page. They are now fixed over the whole screen, centred, with the rest of the page dimmed (z-index 70, above any other open window). `Modal` has a new `lockBackdrop` prop: a click on the dark layer no longer closes these three, so they must be answered with a button.
+
+## V91.4: Axis-style statements (description first, date after it)
+
+Statement PDFs print the same facts in different layouts, so the PDF reader works the layout out from the page instead of assuming one (`imp_read.py`):
+- **Date anywhere in the row.** `_tx_after` reads rows that start with the description and carry the date after it ("Net Systematic Investment-Mobile App 15/12/2020 40.55 15/12/2020 999.95 ..."). The text after the first date must be only numbers and further dates (the NAV date), at least three of them, so the Gross and Stamp Duty lines of an Axis instalment and the SIP registration table are not taken for transactions. Only used inside a fund's section (a statement with ISIN headers).
+- **Number columns found by arithmetic.** `_layout` tries every known order (HDFC: amount, NAV, price, units, balance; Axis: NAV, amount, price, units, balance; CAMS: amount, units, price, balance) and keeps the one where units x NAV matches the amount.
+- **Fund header codes.** "Axis Large Cap Fund - Direct Growth( EF-DG) (Non - Demat)" and "... (EFDGG) - :" lose the fund house's own short code in brackets.
+- **Fix:** the type word "mobile" made `TYPE_RULES` ignore "Systematic Investment-Mobile App"; it now only ignores "mobile no / number".
+- The stamp duty (999.95 of 1,000) is taken back out by `imp_infer.whole()` as before.
+Test: a made-up Axis-layout PDF stored column by column in `test_import.py`. The move to normalised tables, earlier called V92, is still not started.
