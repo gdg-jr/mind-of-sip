@@ -624,3 +624,11 @@ Statement PDFs print the same facts in different layouts, so the PDF reader work
 - **Fix:** the type word "mobile" made `TYPE_RULES` ignore "Systematic Investment-Mobile App"; it now only ignores "mobile no / number".
 - The stamp duty (999.95 of 1,000) is taken back out by `imp_infer.whole()` as before.
 Test: a made-up Axis-layout PDF stored column by column in `test_import.py`. The move to normalised tables, earlier called V92, is still not started.
+
+## V92: the tests are part of the repo
+
+The test suite used to live outside the repo, in the working folder of whoever was building the app, so a new work session had to rebuild it. It is now in `tests/` (about 35 files: browser tests with Playwright against a mock server, plus API and unit tests; see `tests/README.md`). Run it all with `bash tests/run_all.sh`.
+- Paths are no longer hardcoded: each file finds the app from its own location (`_HERE`, `_ROOT` at the top of the file).
+- Everything uses made-up data (`mockdata.py` replaces the MFApi calls; the importer tests build their own CSV / Excel / PDF statements). No real statement data belongs in `tests/`.
+- Left out on purpose: old debugging scripts, tests of the retired classic page, and `test_app.py` (an early test that no longer passes and is not part of the suite).
+- No change to the app itself: only the version label moved to V92. The deploy zip does not need the `tests/` folder.
