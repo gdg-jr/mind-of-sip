@@ -177,3 +177,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 ## Updating to V91.4
 
 Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5). No new packages, no database change. Check: the header says V91.4 and an Axis Mutual Fund account statement PDF is read on the Import transactions page.
+
+## Updating to V92
+
+Nothing in the app changed (V92 only adds the `tests/` folder to the repo), so updating the server is optional. If you do: same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5), no new packages, no database change; the header says V92. The `tests/` folder is not needed on the server: delete it from the folder before `scp` if you like.
