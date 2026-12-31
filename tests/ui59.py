@@ -1,4 +1,4 @@
-# V92 (1): pausing / resuming a SIP far down the list must not scroll the page back up (React page; the classic page is the reference).
+# V93 (1): pausing / resuming a SIP far down the list must not scroll the page back up (React page; the classic page is the reference).
 import subprocess, time, sys, re
 from datetime import date
 from playwright.sync_api import sync_playwright
@@ -14,7 +14,7 @@ def mclick(pg, name):
 try:
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for label, url in (("React", "/"),):   # V92: classic page retired
+        for label, url in (("React", "/"),):   # V93: classic page retired
             pg = b.new_context(viewport={"width": 1300, "height": 700}).new_page(); pg.on("dialog", lambda d: d.accept())
             pg.goto("http://127.0.0.1:8765" + url); pg.wait_for_selector("#f_name")
             # a tall page: many SIP lines with results shown

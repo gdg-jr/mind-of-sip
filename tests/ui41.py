@@ -7,9 +7,9 @@ srv = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--port
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1200, "height": 800}); pg.goto("http://127.0.0.1:8791/login")
-        v = pg.locator(".ver"); ok(v.inner_text() == "V92", "login page shows V92: " + v.inner_text())
+        v = pg.locator(".ver"); ok(v.inner_text() == "V93", "login page shows V93: " + v.inner_text())
         bb = v.bounding_box(); print(bb); ok(bb["x"] < 30 and bb["y"] > 700, "bottom-left corner")
         pg.screenshot(path="/tmp/login.png")
         m = b.new_page(viewport={"width": 390, "height": 700}); m.goto("http://127.0.0.1:8791/login"); ok(m.locator(".ver").is_visible() and m.evaluate("document.documentElement.scrollWidth") <= 390, "phone ok")
-        pg.fill("input[type=password]", "testpw-123"); pg.keyboard.press("Enter"); pg.wait_for_selector("h1"); ok(pg.inner_text("#verLabel") == "V92", "main page V92")
+        pg.fill("input[type=password]", "testpw-123"); pg.keyboard.press("Enter"); pg.wait_for_selector("h1"); ok(pg.inner_text("#verLabel") == "V93", "main page V93")
 finally: srv.kill()

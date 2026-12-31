@@ -1,4 +1,4 @@
-# V92: Official MF sites button (beside Projection) opens its own window listing the fund houses; search narrows; links https/new tab.
+# V93: Official MF sites button (beside Projection) opens its own window listing the fund houses; search narrows; links https/new tab.
 import subprocess, time, sys
 from playwright.sync_api import sync_playwright
 bad = 0

@@ -1,4 +1,4 @@
-# V92: Results tables show Withdrawn | Switch in | Switch out instead of one "Redeemed" column; the Charts tab says Withdrawn / Switch in / Switch out.
+# V93: Results tables show Withdrawn | Switch in | Switch out instead of one "Redeemed" column; the Combined line has ONE Switch column; the Charts tab says Withdrawn / Switch in / Switch out.
 import subprocess, time, sys, re
 from playwright.sync_api import sync_playwright
 bad = 0
@@ -43,7 +43,18 @@ try:
         # combined: cash only, switches counted separately
         pg.select_option("#view", value="all"); time.sleep(.8)
         big = pg.locator("#results table.big").first.locator("tbody tr").first.locator("td").all_inner_texts()
-        ok(num(big[2]) == 10000 and num(big[3]) == 20000 and num(big[4]) == 20000, f"combined: Withdrawn 10,000, Switch in 20,000, Switch out 20,000: {big[1:5]}")
+        ok(num(big[2]) == 10000 and num(big[3]) == 20000 and len(big) == 7, f"combined: Withdrawn 10,000, one Switch 20,000: {big}")
+        bh = [h.strip() for h in pg.locator("#results table.big").first.locator("th").all_inner_texts()]
+        ok(bh == ["", "Invested", "Withdrawn", "Switch", "Current value", "Gain / loss", "XIRR"], f"combined headers: {bh}")
+        rh = [h.strip() for h in pg.locator("table.rows.res th").all_inner_texts()]
+        ok(rh == ["#", "Fund", "Type / status", "Active SIP"] + HEAD, f"Every SIP row keeps all its columns: {rh}")
+        # the two sides differ (made-up answer from the server): both are shown, nothing is hidden
+        def uneven(route):
+            r = route.fetch(); j = r.json(); j["combined"]["switched_in"] = 5000; route.fulfill(response=r, json=j)
+        pg.route("**/api/calculate*", uneven); pg.get_by_role("button", name="Calculate", exact=True).click(); pg.wait_for_timeout(2000)   # not time.sleep: the route handler only runs while Playwright is waiting
+        cell = pg.locator("#results table.big").first.locator("tbody td").nth(3).inner_text()
+        ok("5,000 in" in cell and "20,000 out" in cell, f"uneven switch totals: both shown: {cell!r}")
+        pg.unroute("**/api/calculate*")
         # Charts tab
         pg.click("#tab_charts"); time.sleep(1)
         th = pg.locator("#charts table th, table th").all_inner_texts()

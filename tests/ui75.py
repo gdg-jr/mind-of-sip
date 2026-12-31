@@ -1,4 +1,4 @@
-# V92: browser tab title: "<first name>'s portfolio" for an account, "mindOfSIP admin" for the admin, "Mind of SIP" elsewhere.
+# V93: browser tab title: "<first name>'s portfolio" for an account, "mindOfSIP admin" for the admin, "Mind of SIP" elsewhere.
 import subprocess, time, sys, os, tempfile
 from playwright.sync_api import sync_playwright
 bad = 0

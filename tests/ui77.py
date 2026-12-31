@@ -1,4 +1,4 @@
-# V92: phone (portrait): the row number is shown on every card (blinks green when unsaved), the gear sits top right, nothing is wider than the screen.
+# V93: phone (portrait): the row number is shown on every card (blinks green when unsaved), the gear sits top right, nothing is wider than the screen.
 import subprocess, time, sys, os, tempfile
 from playwright.sync_api import sync_playwright
 bad = 0

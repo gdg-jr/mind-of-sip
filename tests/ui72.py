@@ -1,4 +1,4 @@
-# V92: official-site links after institution names (Find fund name, SIP list, SIP Info); unknown houses show no link.
+# V93: official-site links after institution names (Find fund name, SIP list, SIP Info); unknown houses show no link.
 import subprocess, time, sys
 from playwright.sync_api import sync_playwright
 bad = 0

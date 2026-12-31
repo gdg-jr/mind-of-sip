@@ -1,4 +1,4 @@
-# V92: accounts mode in the browser: sign-in screen, create account, import the old browser list, list saved on the server,
+# V93: accounts mode in the browser: sign-in screen, create account, import the old browser list, list saved on the server,
 # two browsers (conflict), change password, log out, delete account.
 import subprocess, time, sys, os, tempfile
 from playwright.sync_api import sync_playwright
@@ -34,9 +34,9 @@ try:
         ok("do not match" in pg.inner_text("#au_err"), "mismatch refused")
         pg.fill("#au_pw2", PW); pg.click("#au_go"); pg.wait_for_selector("#au_note", timeout=15000)
         ok(pg.locator("#f_name").count() == 0 and pg.locator("#au_title").inner_text() == "Sign in" and "Please sign in" in pg.inner_text("#au_note") and pg.input_value("#au_email") == "gdg",
-           "V92: after sign-up the sign-in screen comes back (nobody is signed in), with the username filled in")
+           "V93: after sign-up the sign-in screen comes back (nobody is signed in), with the username filled in")
         pg.fill("#au_pw", PW); pg.click("#au_go"); pg.wait_for_selector("#f_name", timeout=15000)
-        ok(pg.locator("#au_email").count() == 0 and pg.locator("#settingsBtn").count() == 1 and pg.locator("#accountBtn").count() == 0 and pg.locator("#logoutBtn").count() == 0, "V92: account created: the app opens with one settings button (Account and Log out are inside it)")
+        ok(pg.locator("#au_email").count() == 0 and pg.locator("#settingsBtn").count() == 1 and pg.locator("#accountBtn").count() == 0 and pg.locator("#logoutBtn").count() == 0, "V93: account created: the app opens with one settings button (Account and Log out are inside it)")
         ok(pg.locator("#noLogin").count() == 0, "no 'standalone, no login' label")
         # the old browser list is offered
         pg.wait_for_selector("#legacyBox"); ok("2 SIP line(s)" in pg.inner_text("#legacyBox"), "offers the 2 lines this browser kept: " + pg.inner_text("#legacyBox")[:60])
@@ -52,9 +52,9 @@ try:
         ok(pg.evaluate("localStorage.getItem('sip-entries')") is None, "accounts mode never writes the list to the browser")
         # add a line: saved by itself
         pg.fill("#f_name", "Parag Parikh Flexi Cap Fund Direct Growth"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(1.8)
-        ok(len(ids(pg)) == 2, "V92: a new line is NOT saved by itself")
+        ok(len(ids(pg)) == 2, "V93: a new line is NOT saved by itself")
         pg.click("#updateDb"); pg.wait_for_selector("#savedmodal"); pg.click("#saved_ok"); time.sleep(.3)
-        ok(len(ids(pg)) == 3 and pg.inner_text("#saveState") == "Hi, Gee", "V92: the Update button saves the new line")
+        ok(len(ids(pg)) == 3 and pg.inner_text("#saveState") == "Hi, Gee", "V93: the Update button saves the new line")
         # calculate works with the login
         pg.get_by_role("button", name="Calculate", exact=True).click(); pg.wait_for_selector("#results .card", timeout=20000)
         ok(True, "Calculate works while signed in")
@@ -68,7 +68,7 @@ try:
         ok(len(ids(p2)) == 4, "browser 2 saved a 4th line")
         pg.fill("#f_name", "Axis Bluechip Fund Direct Growth"); pg.get_by_role("button", name="Add SIP", exact=True).click(); pg.click("#updateDb"); pg.wait_for_selector("#savedmodal"); pg.click("#saved_ok"); time.sleep(.5)
         ok("changed in another window" not in pg.inner_text("body") and len(ids(pg)) == 4 and "Axis Bluechip" in " ".join(e["fund_name"] for e in api_list(pg)["entries"]) and "HDFC Small Cap" not in " ".join(e["fund_name"] for e in api_list(pg)["entries"]),
-           "V92: browser 1 (stale) OVERWRITES the other browser's list")
+           "V93: browser 1 (stale) OVERWRITES the other browser's list")
         # change password
         pg.click("#settingsBtn"); pg.click("#accountBtn"); pg.wait_for_selector("#ac_email"); ok(pg.inner_text("#ac_email") == "g@example.com", "Account window shows the email")
         pg.fill("#ac_cur", "wrong wrong wrong"); pg.fill("#ac_new", PW2); pg.fill("#ac_new2", PW2); pg.click("#ac_pwgo"); pg.wait_for_selector("#ac_msg")
@@ -85,9 +85,9 @@ try:
         ok("Wrong username, email or password" in pg.inner_text("#au_err"), "old password no longer works")
         pg.fill("#au_pw", PW2); pg.click("#au_go"); pg.wait_for_selector("#f_name"); time.sleep(.5)
         ok(len(ids(pg)) == 4 and "Parag Parikh" in pg.inner_text("body"), "new password works and the list is back")
-        # no self-service delete any more (V92)
+        # no self-service delete any more (V93)
         pg.click("#settingsBtn"); pg.click("#accountBtn"); pg.wait_for_selector("#ac_email")
-        ok(pg.locator("summary:has-text('Delete my account')").count() == 0 and pg.locator("#ac_delgo").count() == 0, "V92: no 'Delete my account' in the Account window")
+        ok(pg.locator("summary:has-text('Delete my account')").count() == 0 and pg.locator("#ac_delgo").count() == 0, "V93: no 'Delete my account' in the Account window")
         ok(not errs, "no page errors " + str(errs[:2]))
         b.close()
 finally: srv.terminate()

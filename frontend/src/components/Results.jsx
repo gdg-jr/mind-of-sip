@@ -38,7 +38,7 @@ export default function Results({ data, view, setView, perfOpen, setPerfOpen, or
   else if (inst === 'all') {
     const c = data.combined;
     content = <>
-      {c && <Head label="Combined" x={c} note="new money in vs cash out; switches between your funds are not counted" />}
+      {c && <Head label="Combined" x={c} oneSwitch note="new money in vs cash out; switches between your funds are not counted" />}
       {c && <ActiveBar x={c} />}
       <h3>Every SIP row</h3><RowTable rows={data.sips} order={full} setOrder={setOrder} dragRef={dragRef} />
     </>;

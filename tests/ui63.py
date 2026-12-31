@@ -1,4 +1,4 @@
-# V92: Regular plans tick, today's date prefilled, Add buttons need a real fund name, purple Add buttons. Runs WITHOUT ANYFUND (real rule).
+# V93: Regular plans tick, today's date prefilled, Add buttons need a real fund name, purple Add buttons. Runs WITHOUT ANYFUND (real rule).
 import subprocess, time, sys, os, datetime
 from playwright.sync_api import sync_playwright
 bad = 0
@@ -21,7 +21,7 @@ try:
     today = datetime.date.today()
     with sync_playwright() as p:
         b = p.chromium.launch(); errs = []
-        for path, label in (("/", "React"),):   # V92: classic page retired
+        for path, label in (("/", "React"),):   # V93: classic page retired
             ctx = b.new_context(viewport={"width": 1400, "height": 900}); pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(B + path); pg.wait_for_selector("#f_name"); time.sleep(.5)
             sip, lump = pg.get_by_role("button", name="Add SIP", exact=True), pg.get_by_role("button", name="Add Lumpsum")

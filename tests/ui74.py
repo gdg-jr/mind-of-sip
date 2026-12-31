@@ -1,4 +1,4 @@
-# V92: the account list is saved only on request: blinking row numbers, Update my saved list button, saved pop-up, Log out question, import question, delete account.
+# V93: the account list is saved only on request: blinking row numbers, Update my saved list button, saved pop-up, Log out question, import question, delete account.
 import subprocess, time, sys, os, tempfile
 from playwright.sync_api import sync_playwright
 bad = 0

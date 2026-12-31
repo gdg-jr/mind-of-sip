@@ -1,4 +1,4 @@
-# V92: one settings (gear) button holds Account and Log out; the Actions button is the same gear; admin keeps its buttons and gets Reset password.
+# V93: one settings (gear) button holds Account and Log out; the Actions button is the same gear; admin keeps its buttons and gets Reset password.
 import subprocess, time, sys, os, tempfile
 from playwright.sync_api import sync_playwright
 bad = 0

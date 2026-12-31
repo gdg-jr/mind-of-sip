@@ -1,4 +1,4 @@
-# V92: the Transactions table is paginated (15 / 30 / 50), and Edit date changes one transaction (SIP instalment, lumpsum, redemption, switch).
+# V93: the Transactions table is paginated (15 / 30 / 50), and Edit date changes one transaction (SIP instalment, lumpsum, redemption, switch).
 import subprocess, time, sys, re, json
 from playwright.sync_api import sync_playwright
 bad = 0

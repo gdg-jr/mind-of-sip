@@ -1,4 +1,4 @@
-# V92: the Recalc button above the Edit date column opens a window that shows what the date changes did.
+# V93: the Recalc button above the Edit date column opens a window that shows what the date changes did.
 import subprocess, time, sys, re
 from playwright.sync_api import sync_playwright
 bad = 0
