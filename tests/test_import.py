@@ -248,7 +248,7 @@ gs, os_ = run(make_scrambled_pdf(), "Scrambled.pdf")
 rs = find(os_, "Regular", "sip")
 ok(rs and rs["amount"] == 1000 and rs["day_of_month"] == 11 and len(os_["rows"]) == 1, "a PDF stored column by column is read by position: one SIP of 1,000 on day 11: " + str([(r["fund_name"], r["amount"]) for r in os_["rows"]]))
 
-# --- Axis layout (V92): description FIRST and the date after it, three lines per instalment (Gross / Stamp Duty / Net), wrapped descriptions, 5 numbers
+# --- Axis layout (V93): description FIRST and the date after it, three lines per instalment (Gross / Stamp Duty / Net), wrapped descriptions, 5 numbers
 # in the order NAV, amount, price, units, balance; the fund header carries "( EF-DG) (Non - Demat)" and an ISIN label; an account summary and a SIP registration
 # table come before the transactions. Stored column by column, like the real file. Made-up numbers.
 def make_axis_pdf():

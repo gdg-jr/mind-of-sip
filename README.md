@@ -632,3 +632,11 @@ The test suite used to live outside the repo, in the working folder of whoever w
 - Everything uses made-up data (`mockdata.py` replaces the MFApi calls; the importer tests build their own CSV / Excel / PDF statements). No real statement data belongs in `tests/`.
 - Left out on purpose: old debugging scripts, tests of the retired classic page, and `test_app.py` (an early test that no longer passes and is not part of the suite).
 - No change to the app itself: only the version label moved to V92. The deploy zip does not need the `tests/` folder.
+
+## V93: one Switch column on the Combined line
+
+Results tab, "All institutions combined": the Combined line now has one **Switch** column in place of Switch in and Switch out. Over the whole portfolio every switch out of one fund is the switch into another, so both columns always held the same number.
+- The "Every SIP row" table is unchanged and keeps all its columns.
+- With one institution or one fund selected, both columns stay: there the two amounts can differ (for example money switched to another fund house).
+- If the two totals ever differ by a rupee or more (for example the receiving fund had no NAV yet on the switch date), the Switch cell shows both, marked "in" and "out".
+- Screen change only: calculations, the Charts tab and the Excel / PDF exports are the same. No new packages, no database change. Test: `ui79.py`.

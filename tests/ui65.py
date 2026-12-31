@@ -1,4 +1,4 @@
-# V92: pop-up windows keep clear of a phone browser's floating top / bottom bars (Edge), and still use the screen on a computer.
+# V93: pop-up windows keep clear of a phone browser's floating top / bottom bars (Edge), and still use the screen on a computer.
 import subprocess, time, sys
 from playwright.sync_api import sync_playwright
 bad = 0

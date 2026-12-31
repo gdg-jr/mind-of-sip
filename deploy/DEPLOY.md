@@ -181,3 +181,7 @@ Same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, C
 ## Updating to V92
 
 Nothing in the app changed (V92 only adds the `tests/` folder to the repo), so updating the server is optional. If you do: same steps as every update (backup first, `scp`, `sudo bash deploy/update.sh`, Ctrl+F5), no new packages, no database change; the header says V92. The `tests/` folder is not needed on the server: delete it from the folder before `scp` if you like.
+
+## Updating to V93
+
+Screen change only (one Switch column on the Combined line of the Results tab). Check there is no `.pem` file in the folder, then the same steps as every update: backup first (`sudo /usr/local/bin/sip-backup`), `scp`, `sudo bash deploy/update.sh`, Ctrl+F5. No new packages, no database change; do not run `setup-db.sh` again. The header says V93.

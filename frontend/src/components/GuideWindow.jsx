@@ -52,7 +52,7 @@ export default function GuideWindow({ onClose }) {
     </ul></details>
     <details><summary>Results tab</summary><ul className="guide">
       <li><b>Show</b> and <b>Fund</b>: look at everything combined, one institution, or one fund. Charts, SIP Info and the exports follow your choice. Funds with a running SIP are green and blink.</li>
-      <li>The top lines are the <b>Combined</b> (or institution / fund) total and the <b>Active SIPs</b> count. Each row then shows invested, withdrawn (cash taken out), switch in and switch out (money moved between your own funds), current value, gain and XIRR (the yearly return that accounts for when each rupee went in).</li>
+      <li>The top lines are the <b>Combined</b> (or institution / fund) total and the <b>Active SIPs</b> count. Each row then shows invested, withdrawn (cash taken out), switch in and switch out (money moved between your own funds; the Combined line shows them as one <b>Switch</b> amount, because over all your funds they are the same), current value, gain and XIRR (the yearly return that accounts for when each rupee went in).</li>
       <li><b>Performance</b>: how the selection moved over 1 day, 1 week, 1 month, 6 months and 1 year. <b>← Back to results</b> returns.</li>
       <li><b>Export to Excel</b>, <b>Export PDF (summary)</b> and <b>Export PDF (with transactions)</b>: file names carry the fund or institution you selected.</li>
     </ul></details>

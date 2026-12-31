@@ -1,4 +1,4 @@
-# V92: the save / log-out notices are pop-ups over the whole screen (fixed, inside the visible area, page dimmed), and a click on the dark layer does not close them.
+# V93: the save / log-out notices are pop-ups over the whole screen (fixed, inside the visible area, page dimmed), and a click on the dark layer does not close them.
 import subprocess, time, sys, os, tempfile
 from playwright.sync_api import sync_playwright
 bad = 0

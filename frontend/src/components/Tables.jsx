@@ -9,24 +9,33 @@ export const Tw = ({ children }) => <div className="tw">{children}</div>;
 // V89: the money columns were Invested | Redeemed | Current value | Gain | XIRR. "Redeemed" (everything taken out) is split into three, the same
 // words as the By-institution table of the Charts tab: Withdrawn (cash out), Switch in and Switch out (money moved between your own funds).
 export const HEAD = <><th>Invested</th><th>Withdrawn</th><th>Switch in</th><th>Switch out</th><th>Current value</th><th>Gain / loss</th><th>XIRR</th></>;
+// V93: the Combined line (all institutions) has ONE "Switch" column. Over the whole portfolio every switch out of one fund is the switch into another,
+// so the two amounts are the same. For one institution, one fund or one row they are NOT the same (money can leave this fund for another fund house),
+// so those tables keep both columns (HEAD above).
+const HEAD_ONE_SWITCH = <><th>Invested</th><th>Withdrawn</th><th>Switch</th><th>Current value</th><th>Gain / loss</th><th>XIRR</th></>;
 
 // Cash withdrawn. A combined / institution result carries it as cash_redeemed; a fund or a SIP row only has "redeemed", which is cash PLUS
 // money switched out, so the switch-out part is taken off.
 export const withdrawn = (s) => (s.cash_redeemed !== undefined ? s.cash_redeemed : (s.redeemed || 0) - (s.switched_out || 0));
 const money = (v) => (v ? inr(v) : '–');
+// V93: the single Switch amount. If the two sides ever differ by a rupee or more (for example the receiving fund had no NAV yet on the switch date, so
+// nothing was bought), both are shown rather than hiding the difference. Paise differences come from rounding and are ignored.
+const oneSwitchCell = (s) => (Math.abs((s.switched_in || 0) - (s.switched_out || 0)) < 1 ? money(s.switched_out)
+  : <>{inr(s.switched_in || 0)} in<br />{inr(s.switched_out || 0)} out</>);
 
 // The seven money cells of a row: Invested, Withdrawn, Switch in, Switch out, Current value, Gain / loss, XIRR. 's' is a result row, fund, institution or the combined total.
-export function NumCells({ s }) {
+// oneSwitch (V93) = the Combined line: one Switch cell instead of two; use it together with HEAD_ONE_SWITCH.
+export function NumCells({ s, oneSwitch }) {
   return <>
-    <td>{inr(s.invested)}</td><td>{money(withdrawn(s))}</td><td>{money(s.switched_in)}</td><td>{money(s.switched_out)}</td><td>{inr(s.current_value)}</td>
+    <td>{inr(s.invested)}</td><td>{money(withdrawn(s))}</td>{oneSwitch ? <td>{oneSwitchCell(s)}</td> : <><td>{money(s.switched_in)}</td><td>{money(s.switched_out)}</td></>}<td>{inr(s.current_value)}</td>
     <td className={cls(s.gain)}>{sgn(s.gain)}</td><td>{s.xirr_pct === null ? '–' : s.xirr_pct + '%'}</td>
   </>;
 }
 
-// A big one-row summary table (Combined / institution / fund)
-export function Head({ label, x, note }) {
-  return <Tw><table className="big"><thead><tr><th></th>{HEAD}</tr></thead><tbody>
-    <tr><td>{label}{note && <><br /><span className="muted">{note}</span></>}</td><NumCells s={x} /></tr></tbody></table></Tw>;
+// A big one-row summary table (Combined / institution / fund). Only the Combined one passes oneSwitch.
+export function Head({ label, x, note, oneSwitch }) {
+  return <Tw><table className="big"><thead><tr><th></th>{oneSwitch ? HEAD_ONE_SWITCH : HEAD}</tr></thead><tbody>
+    <tr><td>{label}{note && <><br /><span className="muted">{note}</span></>}</td><NumCells s={x} oneSwitch={oneSwitch} /></tr></tbody></table></Tw>;
 }
 
 // "Active SIPs: N   ₹X goes out every month"

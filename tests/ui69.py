@@ -1,5 +1,5 @@
 import os as _os; _HERE = _os.path.dirname(_os.path.abspath(__file__)); _ROOT = _os.path.dirname(_HERE)   # tests/ lives inside the repo: paths are found from this file, nothing is hardcoded
-# V92: sign-in screen defaults to username/email; 'Login as admin' is a link; the admin's Admin button opens the account list with Lock / Delete;
+# V93: sign-in screen defaults to username/email; 'Login as admin' is a link; the admin's Admin button opens the account list with Lock / Delete;
 # a locked account cannot sign in; the pop-up windows close with a red cross.
 import subprocess, time, sys, os, tempfile
 from playwright.sync_api import sync_playwright

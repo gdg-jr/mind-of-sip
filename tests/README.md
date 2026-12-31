@@ -4,7 +4,7 @@ End-to-end and unit checks for Mind of SIP. Everything here uses **made-up data*
 
 Run everything: `bash tests/run_all.sh` (sequential: the browser tests share port 8765). One file: `cd tests && ANYFUND=1 python3 -I ui82.py`.
 
-Needs: `pip install -r requirements.txt playwright reportlab` and `playwright install chromium`.
+Needs: `pip install -r requirements.txt playwright reportlab httpx2` (httpx2 is what the newest Starlette test client uses; only the tests need it) and `playwright install chromium`.
 
 - `ui*.py`: browser tests (Playwright) of the React front end against `serve_mock.py`. The number is the version that added the check.
 - `test_*.py`: API and unit tests (accounts, admin, importer, tax, sites, favicon, de-duplication).

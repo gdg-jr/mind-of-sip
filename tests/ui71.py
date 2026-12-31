@@ -1,4 +1,4 @@
-# V92: Find fund name: old rows cleared at once, typed words highlighted, a typed COMPLETE institution name filters.
+# V93: Find fund name: old rows cleared at once, typed words highlighted, a typed COMPLETE institution name filters.
 import subprocess, time, sys
 from playwright.sync_api import sync_playwright
 bad = 0

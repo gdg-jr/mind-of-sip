@@ -1,4 +1,4 @@
-# V92: Import transactions page: pick a statement, review the proposed rows, change some, confirm. Made-up data only.
+# V93: Import transactions page: pick a statement, review the proposed rows, change some, confirm. Made-up data only.
 import subprocess, time, sys, io, csv, os, tempfile, datetime as dt
 from playwright.sync_api import sync_playwright
 bad = 0
