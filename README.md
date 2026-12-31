@@ -640,3 +640,18 @@ Results tab, "All institutions combined": the Combined line now has one **Switch
 - With one institution or one fund selected, both columns stay: there the two amounts can differ (for example money switched to another fund house).
 - If the two totals ever differ by a rupee or more (for example the receiving fund had no NAV yet on the switch date), the Switch cell shows both, marked "in" and "out".
 - Screen change only: calculations, the Charts tab and the Excel / PDF exports are the same. No new packages, no database change. Test: `ui79.py`.
+
+## V94: PDF statements of any fund house
+
+Each new fund house used to need a new version (HDFC in V91.1, Axis in V91.4), because the reader knew printed layouts. An ICICI statement failed again: it prints the date and the unit balance a few points lower than the rest of the row, so a line held only "date + balance". The new reader, `app/imp_pdf.py`, knows no fund house. It uses what is the same in every statement:
+- **Position.** Every character is placed by its exact box on the page (new package `pypdfium2`, Chrome's PDF engine). The order of storage, fonts, sideways pages and text printed twice no longer matter.
+- **Arithmetic.** Of all numbers near a date, the three with units x NAV = amount are the units, NAV and amount, in whatever order they are printed. The running unit balance and the column headings settle which factor is the units.
+- **Row bands.** The parts of one transaction may be printed at different heights. The numbers are gathered around each date in four ways (same line, nearest, below, above) and the way that satisfies the arithmetic most often is used.
+- **Fund name** from an ISIN line (name before or after the code), a "Scheme:" label, a heading that reads like a fund name, or a column of the table (also wrapped). "(erstwhile ...)" and "(formerly ...)" are ignored when the name is looked up in the fund list.
+- **Not transactions:** holdings summaries, SIP registration tables, notices, stamp-duty and charge lines. A bounced instalment removes the purchase it reverses.
+- **Warnings on the review page:** the running balance jumps (a line may be missing), the statement starts with units already held, lines that could not be checked, no fund name found, an unknown transaction type.
+- **Fallback: pick the columns.** When a table is not recognised, the page shows its dated lines and asks which column is the date, fund, type, amount, NAV and units (`imp_pdf.raw_table`, problem code `pick_columns`). "Pick the columns myself" under "How the file was read" does the same when the automatic reading is wrong. A sketch of the layout with all digits as 9 and names as x can be sent for improving the reader.
+- The earlier reader stays: it is used when it finds more checked rows, or when `pypdfium2` is not installed. `run.bat` now installs again when `requirements.txt` has changed.
+- **Not covered:** scanned statements (pictures). Two tables side by side on a page are not tested.
+- Tests: `test_pdf.py` (a made-up statement in the ICICI manner, 100 random layouts from `pdf_layouts.py`, warnings, fallback) and `ui83.py` (the fallback page). On 400 further random layouts not used while building, 398 were read without any error and the other 2 gave a warning or asked for the columns; V93 read none of 200 such layouts fully right.
+- One new package, no database change.

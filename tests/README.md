@@ -1,6 +1,6 @@
 # Tests
 
-End-to-end and unit checks for Mind of SIP. Everything here uses **made-up data**: `mockdata.py` stands in for the MFApi calls, and the importer tests build their own statements (CSV, Excel, JSON and PDFs in the HDFC and Axis layouts). Never put real statement data (folio, PAN, names, addresses, e-mail) in this folder.
+End-to-end and unit checks for Mind of SIP. Everything here uses **made-up data**: `mockdata.py` stands in for the MFApi calls, and the importer tests build their own statements (CSV, Excel, JSON and PDFs; `pdf_layouts.py` draws PDFs in random layouts). Never put real statement data (folio, PAN, names, addresses, e-mail) in this folder.
 
 Run everything: `bash tests/run_all.sh` (sequential: the browser tests share port 8765). One file: `cd tests && ANYFUND=1 python3 -I ui82.py`.
 

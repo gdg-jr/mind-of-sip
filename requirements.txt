@@ -19,4 +19,6 @@ cryptography
 pyjwt
 # V91: opens password-protected PDF statements and reads old .xls statements (import of transactions).
 pypdf
+# V94: gives the exact place of every character in a PDF, so statements of any fund house can be read (Chrome's PDF engine; ready-made for Windows and Linux).
+pypdfium2
 xlrd

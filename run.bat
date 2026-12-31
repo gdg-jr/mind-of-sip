@@ -37,12 +37,13 @@ if not exist ".venv\Scripts\python.exe" (
   if errorlevel 1 goto :err
 )
 
-rem First run only: install requirements.txt. The .installed marker stops this repeating, so after requirements.txt changes delete the .venv folder.
-if not exist ".venv\.installed" (
-  echo First run: installing the required packages. This takes a minute...
+rem Install requirements.txt on the first run, and again when a new version brings a changed requirements.txt (V94): the marker .installed is a copy of the file as it was installed.
+fc /b requirements.txt ".venv\.installed" >nul 2>&1
+if errorlevel 1 (
+  echo Installing the required packages. This takes a minute...
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt
   if errorlevel 1 goto :err
-  echo ok> ".venv\.installed"
+  copy /y requirements.txt ".venv\.installed" >nul
 )
 
 echo.

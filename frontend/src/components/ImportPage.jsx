@@ -44,7 +44,7 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
     fd.append('file', file);
     fd.append('password', over.password !== undefined ? over.password : password);
     fd.append('date_order', over.order || order);
-    const mp = over.map !== undefined ? over.map : (cols ? { ...map, _header: cols.header_row } : null);
+    const mp = over.map !== undefined ? over.map : (cols ? { ...map, _header: cols.header_row, ...(cols.raw ? { _table: 'raw' } : {}) } : null);
     if (mp && Object.keys(mp).length > 1) fd.append('mapping', JSON.stringify(mp));
     try {
       const r = await fetch('/api/import/analyse', { method: 'POST', body: fd });
@@ -52,6 +52,8 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
       if (!r.ok) {
         const d = j.detail && typeof j.detail === 'object' ? j.detail : { message: typeof j.detail === 'string' ? j.detail : 'The file could not be read.' };
         setNeedPw(d.code === 'password_required' || d.code === 'password_wrong');
+        // V94: a PDF table the reader could not work out: show it, with the columns it guessed already chosen
+        if (d.code === 'pick_columns') { setCols({ columns: d.columns, header_row: 0, raw: true, preview: d.preview || [], count: d.row_count }); setMap(cols && cols.raw && !over.map ? map : (d.guess || {})); setStage('pick'); }
         if (d.code === 'need_mapping') { setCols({ columns: d.columns || [], header_row: d.header_row || 0 }); setMap({}); }
         setErr(d.message); setSampleLines(d.sample_lines || []);
         return;
@@ -150,14 +152,19 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
         <div className="row">{FIELDS.map(([f, name]) => <label key={f}>{name}
           <select id={'imp_map_' + f} value={map[f] === undefined ? '' : map[f]} onChange={(e) => setMap({ ...map, [f]: e.target.value === '' ? undefined : +e.target.value })}>
             <option value="">{f === 'date' || f === 'scheme' || f === 'amount' ? '(choose)' : '(none)'}</option>
-            {cols.columns.map((c, i) => <option key={i} value={i}>{c}</option>)}</select></label>)}</div></div>}
+            {cols.columns.map((c, i) => <option key={i} value={i}>{c}</option>)}</select></label>)}</div>
+        {cols.raw && <div className="tablewrap" style={{ overflowX: 'auto', marginTop: 8 }}>
+          <table className="rows" id="imp_preview"><thead><tr>{cols.columns.map((c, i) => <th key={i} style={{ textAlign: 'left' }}>{i === 0 ? 'Fund (heading)' : 'Column ' + i}
+            <div className="muted" style={{ fontWeight: 400 }}>{(FIELDS.find(([f]) => map[f] === i) || [0, ''])[1]}</div></th>)}</tr></thead>
+            <tbody>{cols.preview.map((r, k) => <tr key={k}>{r.map((v, i) => <td key={i} style={{ textAlign: 'left' }}>{v}</td>)}</tr>)}</tbody></table>
+          <p className="muted" style={{ margin: '4px 0 0' }}>{cols.count} line{cols.count === 1 ? '' : 's'} with a date found; {cols.preview.length} shown.</p></div>}</div>}
       <div className="row" style={{ marginTop: 12 }}>
         <label>Dates in the file are<select id="imp_order" value={order} onChange={(e) => setOrder(e.target.value)}>
           <option value="auto">Found automatically</option><option value="dmy">Day first (31/12/2026)</option><option value="mdy">Month first (12/31/2026)</option></select></label>
         <button id="imp_read" className="primary" disabled={busy || !file} onClick={() => analyse()}>{busy ? 'Reading…' : 'Read the file'}</button>
       </div>
       {err && <p id="imp_err" className="neg" role="alert" style={{ marginBottom: 0 }}>{err}</p>}
-      {sampleLines.length > 0 && <div id="imp_sample" className="muted" style={{ marginTop: 8 }}>Lines in the PDF that start with a date (this is what I could see):
+      {sampleLines.length > 0 && <div id="imp_sample" className="muted" style={{ marginTop: 8 }}>The shape of the table in this PDF, with every digit as 9 and names as x. It holds no personal data, so you can send it to have the reader improved:
         <pre style={{ whiteSpace: 'pre-wrap', margin: '4px 0 0', fontSize: 12 }}>{sampleLines.join('\n')}</pre></div>}
     </div>
   </>);
@@ -197,7 +204,8 @@ export default function ImportPage({ existing, openFinder, onClose, onConfirm, h
           <select value={map[f] !== undefined ? map[f] : (rep.column_index[f] !== undefined ? rep.column_index[f] : '')}
             onChange={(e) => setMap({ ...map, [f]: e.target.value === '' ? -1 : +e.target.value })}>
             <option value="">(none)</option>{rep.all_columns.map((c, i) => <option key={i} value={i}>{c}</option>)}</select></label>)}
-        <button id="imp_reread" disabled={busy} onClick={() => analyse({ order, map: { ...rep.column_index, ...map, _header: rep.header_row } })}>{busy ? 'Reading…' : 'Read again'}</button>
+        <button id="imp_reread" disabled={busy} onClick={() => analyse({ order, map: { ...rep.column_index, ...map, _header: rep.header_row, ...(rep.table ? { _table: rep.table } : {}) } })}>{busy ? 'Reading…' : 'Read again'}</button>
+        {rep.from_pdf && <button id="imp_pickcols" disabled={busy} onClick={() => { setMap({}); analyse({ order, map: { _table: 'raw', _header: 0 } }); }}>Pick the columns myself</button>}
       </div>
       <p className="muted" style={{ marginBottom: 4 }}>Units this file implies per fund (compare with the closing units on your statement):</p>
       <table className="rows" id="imp_units"><thead><tr><th>Fund</th><th>Transactions</th><th>First</th><th>Last</th><th>Money in</th><th>Money out</th><th>Units</th></tr></thead>

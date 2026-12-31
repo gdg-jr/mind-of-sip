@@ -8,7 +8,7 @@ cd "$(dirname "$0")" || exit 1
 export ANYFUND=1                      # older tests type made-up fund names; see serve_mock.py
 pkill -f serve_mock.py 2>/dev/null
 bad=0
-for p in ui25 ui41 ui43 ui58 ui59 ui6[1-9] ui70 ui7[1-9] ui8[0-2] test_accounts test_admin test_dedupe test_favicon test_import test_sites test_tax test_v77 test_v77_api; do
+for p in ui25 ui41 ui43 ui58 ui59 ui6[1-9] ui70 ui7[1-9] ui8[0-3] test_accounts test_admin test_dedupe test_favicon test_import test_pdf test_sites test_tax test_v77 test_v77_api; do
   for f in $(ls $p.py 2>/dev/null | sed 's/\.py$//'); do
   out=$(timeout 300 python3 -I "$f.py" 2>&1)
   n=$(echo "$out" | grep -c "^FAIL "); t=$(echo "$out" | grep -c Traceback)
