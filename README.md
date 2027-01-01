@@ -664,3 +664,14 @@ Each new fund house used to need a new version (HDFC in V91.1, Axis in V91.4), b
 - **Amount** starts blank instead of 5000 and is cleared after each line is added. Add SIP and Add Lumpsum stay off until the fund name is a real fund and the amount is above 0.
 - **Import transactions** has the same look as "Choose File" next to it (one shared style in `styles.css`).
 - Screen change only: no new packages, no database change. Test: `ui84.py`.
+
+## V96: missing recent NAVs come from AMFI
+
+MFApi.in copies its NAVs from AMFI and sometimes falls behind (in the last week of December 2026 it stopped at 24 Dec while AMFI had every day up to the 31st). The app then valued everything at the old NAV and could not buy later instalments.
+- **MFApi.in stays the main source.** Only when a working day after its newest NAV is missing, the app asks AMFI for that fund's missing days and adds them. Today counts as missing from 9 pm Indian time. When MFApi.in has caught up, its own NAVs are used again and AMFI is not asked.
+- **Safety check:** AMFI is also asked for MFApi's newest day. If the two NAVs of that day do not agree, AMFI's answer is not used.
+- **AMFI slow or down:** a calculation waits at most 8 seconds for it, all funds together; a later answer is used the next time. After a failure AMFI is left alone for 5 minutes. The result is then the same as before V96. An answer is reused for 15 minutes.
+- **On screen:** the "Last updated" line says "Source: MFApi.in, newest days from AMFI" when days were filled in; the Excel and PDF reports say the same. The Tax tab uses the same NAVs.
+- **Not covered:** AMFI does not replace MFApi.in. Fund search and the older history still need it. Weekend NAVs of liquid funds are not taken from AMFI. AMFI's address (`www.amfiindia.com/api/nav-history`, the one its own NAV history page uses) is not a documented service, so it may change; the app then goes on with MFApi.in alone.
+- `SIP_AMFI=0` in the environment (`/etc/sip.env` on the server) turns this off.
+- Code: `load_navs_many` and the block above it in `app/calc.py`. Tests: `test_amfi.py`, `ui85.py`. No new packages, no database change.

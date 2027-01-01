@@ -31,7 +31,7 @@ if ACCOUNTS:
 # The web application object. Everything below registers URLs ("routes") on it with @app.get / @app.post.
 app = FastAPI(title="SIP Calculator (standalone)")
 # Version shown in the page header and on the login page. Change it here when you release (the page header reads it from /api/info).
-VERSION = "V95"
+VERSION = "V96"
 auth.VERSION = VERSION
 STATIC = Path(__file__).parent / "static"
 # The shared-password gate (login page + a check that every request is signed in). Does nothing unless SIP_PASSWORD is set (so not on your own PC).
@@ -326,7 +326,9 @@ class TaxRequest(BaseModel):
 def tax_estimate(req: TaxRequest):
     out = calc.run([e.model_dump() for e in req.entries])
     client = httpx.Client(timeout=30)
-    return tax.compute(out["funds"], lambda code: calc.load_navs(client, code)[0], req.slab, req.cess, req.overrides)
+    # The same NAVs as the calculation above, including days filled in from AMFI (V96), so both show the same value.
+    navs, _ = calc.load_navs_many(client, [f["scheme_code"] for f in out["funds"]])
+    return tax.compute(out["funds"], lambda code: navs[code][0], req.slab, req.cess, req.overrides)
 
 
 # Turn an Excel date cell (or text) into 'YYYY-MM-DD', or None if blank.

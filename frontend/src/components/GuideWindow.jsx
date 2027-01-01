@@ -82,14 +82,14 @@ export default function GuideWindow({ onClose }) {
       <li>Redeems and switches use the NAV of that day, or the previous working day if there is none. Today's value uses the latest NAV available.</li>
       <li><b>XIRR</b> is the yearly return worked out from the exact dates and amounts of every instalment, redemption and the current value.</li>
       <li>Not included: tax, exit load, stamp duty, and anything your broker or platform charges. The NAV already has the fund's running costs taken out.</li>
-      <li>NAVs come from MFApi.in, a free public source. Your fund statement is the final word if a number differs.</li>
+      <li>NAVs come from MFApi.in, a free public source. When it is some days behind, the missing days come from AMFI, the official source. Your fund statement is the final word if a number differs.</li>
     </ul></details>
     <details><summary>Top of the page</summary><ul className="guide">
       <li><b>Brightness</b> (the small ☀ button at the top): select it to open the Bright / Dark slider, any shade in between; it goes back to the small size by itself. <b>Log out</b> (hosted site; the admin also has an <b>Admin</b> button there to lock, reset the password of, or delete accounts) or <b>Close app</b> (local copy). On a site with accounts, the <b>⚙ settings</b> button (the same gear symbol) holds <b>Account</b> and <b>Log out</b>; <b>Account</b> opens your account window (your name and username, change password), and the <b>Hi, your name</b> greeting shows that you are signed in (it changes to <b>N unsaved</b>, <b>Saving…</b> or <b>Not saved</b> when that is the case). Your list is kept in your account only when you ask: see <b>Update my saved list</b> in the SIPs to calculate section. The version number next to the title tells you which release you are on.</li>
       <li>Your list is remembered in this browser, but signing in again starts with an empty list.</li>
     </ul></details>
     <details><summary>Good to know</summary><ul className="guide">
-      <li>Prices (NAVs) come from MFApi.in. “Last updated” shows when they were fetched and the latest NAV date.</li>
+      <li>Prices (NAVs) come from MFApi.in, and the newest days from AMFI when MFApi.in is behind. “Last updated” shows when they were fetched and the latest NAV date.</li>
       <li>A SIP buys at that day's NAV, or the next day's if there is none (weekend or holiday).</li>
       <li>Blinking green means a SIP is still running. This tool is for tracking only; it is not investment advice.</li>
     </ul></details>

@@ -9,9 +9,12 @@ Vocabulary used below
 """
 # Standard library + httpx (the HTTP client used to call the free MFApi.in service).
 import calendar
+import logging
 import os
+import threading
 import time
 import difflib
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
@@ -19,6 +22,7 @@ import httpx
 
 # Base address of the NAV data source. /search?q= finds funds, /<schemeCode> returns a fund's full NAV history.
 MFAPI = "https://api.mfapi.in/mf"
+log = logging.getLogger("uvicorn.error")   # the server's own log (journalctl -u sip)
 
 
 # ---------------------------------------------------------------- NAV helpers
@@ -316,6 +320,96 @@ def _load_navs(client: httpx.Client, scheme_code):
     # (navs, fund_house) pair that the rest of the code unpacks.
     CATEGORY[scheme_code] = meta.get("scheme_category") or ""
     return navs, fund_house
+
+
+# ---- V96: the newest days from AMFI when MFApi.in is behind ----
+# MFApi.in copies its NAVs from AMFI, the official source, and sometimes stops for days (24 Dec 2026: nothing newer for a week). MFApi stays the
+# main source; AMFI is asked only for the days after MFApi's newest one, and its answer is never stored over an MFApi day. Once MFApi has
+# caught up, nothing is asked. Both use the same scheme codes. Rules that keep this safe:
+# - AMFI is also asked for MFApi's newest day. The two NAVs of that day must agree, otherwise the answer is not used (wrong fund, or a changed page).
+# - AMFI can be slow (1 second, at times 10), so a calculation waits AMFI_WAIT seconds in all, not per fund. What comes later is kept for the next
+#   calculation. After a failure AMFI is left alone for a few minutes. Whatever goes wrong, the result is simply MFApi's own NAVs.
+# - One small answer per fund (about 1 KB), not AMFI's file of all funds (3 MB per day): the server has little memory.
+# SIP_AMFI=0 in /etc/sip.env turns it off.
+AMFI = "https://www.amfiindia.com/api/nav-history"
+AMFI_ON = os.environ.get("SIP_AMFI", "1") != "0"
+AMFI_WAIT = 8            # seconds one calculation waits for AMFI, all funds together
+AMFI_TIMEOUT = 20        # seconds one request may take (it goes on in the background after AMFI_WAIT)
+AMFI_KEEP = 15 * 60      # seconds an answer is reused; also for "no newer NAV", so a fund that publishes late is not asked at every click
+AMFI_PAUSE = 5 * 60      # seconds without AMFI after a failure
+AMFI_MAX_DAYS = 365      # a fund silent for longer is merged or closed, not late
+IST = timezone(timedelta(hours=5, minutes=30))
+_amfi: dict = {}         # scheme code -> (time of the answer, first day asked, [(date, nav)])
+_amfi_jobs: dict = {}    # scheme code -> request on its way, so two users do not ask for the same fund twice
+_amfi_state = {"off_until": 0.0}
+_amfi_lock = threading.Lock()
+_amfi_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="amfi")
+
+
+def _nav_is_late(last: date, now=None):
+    """True when a working day after 'last' should have a NAV by now. Funds publish in the evening, so today counts from 9 pm Indian time."""
+    now = now or datetime.now(IST)
+    newest_due = now.date() if now.hour >= 21 else now.date() - timedelta(days=1)
+    return next_trading_day(last + timedelta(days=1))[0] <= newest_due and (now.date() - last).days <= AMFI_MAX_DAYS
+
+
+def _parse_amfi(payload, last: date, last_nav: float):
+    """AMFI's answer for one fund -> [(date, nav)] after 'last'. Empty when there is nothing newer or the answer cannot be trusted."""
+    groups = (payload.get("data") or {}).get("nav_groups") or []   # "No records to display" comes as {"message": ...} without data
+    if len(groups) != 1:
+        return []
+    days = {date.fromisoformat(r["date"][:10]): float(r["nav"]) for r in groups[0]["historical_records"]}
+    same_day = days.get(last)
+    if same_day is None or abs(same_day - last_nav) > last_nav * 0.001:
+        return []
+    # Liquid funds also have weekend NAVs at AMFI, which MFApi carries only now and then. Here an instalment on a weekend buys on the next
+    # working day, so those are left out.
+    return sorted((d, n) for d, n in days.items() if d > last and n > 0 and d.weekday() < 5)
+
+
+def _ask_amfi(code, last: date, last_nav: float):
+    """Runs in the background pool: ask AMFI for one fund and remember the answer."""
+    try:
+        if time.time() < _amfi_state["off_until"]:
+            return
+        with httpx.Client(timeout=AMFI_TIMEOUT) as client:
+            r = client.get(AMFI, params={"query_type": "historical_period", "from_date": last.isoformat(),
+                                         "to_date": datetime.now(IST).date().isoformat(), "sd_id": str(code)})
+        r.raise_for_status()
+        _amfi[code] = (time.time(), last, _parse_amfi(r.json(), last, last_nav))
+    except Exception as ex:   # AMFI is an extra: no failure here may ever stop a calculation
+        _amfi_state["off_until"] = time.time() + AMFI_PAUSE
+        log.warning("AMFI not used for %d minutes: %s", AMFI_PAUSE // 60, type(ex).__name__)
+    finally:
+        with _amfi_lock:
+            _amfi_jobs.pop(code, None)
+
+
+def load_navs_many(client: httpx.Client, codes):
+    """{scheme code: (navs, fund house)} with the days missing at MFApi added from AMFI, and the set of codes that got such days."""
+    base = {c: load_navs(client, c) for c in dict.fromkeys(codes)}
+    late = [c for c, (navs, _) in base.items() if AMFI_ON and navs and _nav_is_late(navs[-1][0])]
+    jobs = []
+    for c in late:
+        last, last_nav = base[c][0][-1]
+        hit = _amfi.get(c)
+        # An answer that started at an older day is still good: days MFApi has by now are dropped below.
+        if (hit and hit[1] <= last and time.time() - hit[0] < AMFI_KEEP) or time.time() < _amfi_state["off_until"]:
+            continue
+        with _amfi_lock:
+            if c not in _amfi_jobs:
+                _amfi_jobs[c] = _amfi_pool.submit(_ask_amfi, c, last, last_nav)
+            jobs.append(_amfi_jobs[c])
+    if jobs:
+        wait(jobs, timeout=AMFI_WAIT)
+    filled = set()
+    for c in late:
+        navs, house = base[c]
+        newer = [x for x in _amfi.get(c, (0, None, []))[2] if x[0] > navs[-1][0]]
+        if newer:
+            base[c] = (navs + newer, house)   # a new list: the one in the cache stays as MFApi sent it
+            filled.add(c)
+    return base, filled
 
 
 # Binary search in the sorted NAV list. Used for redemptions, switches and month-end values.
@@ -975,7 +1069,7 @@ def run(entries, client=None, today=None):
     by_id = {e["id"]: e for e in entries}
 
     # Step A: match every fund name to a scheme and download its NAVs once, even if several rows use the same fund.
-    scheme_cache, nav_cache = {}, {}
+    scheme_cache = {}
     for e in entries:  # match fund + load NAVs (cached: the same fund is often repeated)
         key = e["fund_name"].strip().lower()
         if key not in scheme_cache:
@@ -984,10 +1078,12 @@ def run(entries, client=None, today=None):
         if scheme is None:
             e["_error"] = "No matching fund found"
             continue
-        code = scheme["schemeCode"]
-        if code not in nav_cache:
-            nav_cache[code] = load_navs(client, code)
-        e["_scheme"], (e["_navs"], e["_house"]) = scheme, nav_cache[code]
+        e["_scheme"] = scheme
+    # V96: all funds together, so that the wait for AMFI (only when MFApi is behind) is one short wait and not one per fund.
+    nav_cache, from_amfi = load_navs_many(client, [e["_scheme"]["schemeCode"] for e in entries if "_scheme" in e])
+    for e in entries:
+        if "_scheme" in e:
+            e["_navs"], e["_house"] = nav_cache[e["_scheme"]["schemeCode"]]
 
     done = {}
 
@@ -1032,7 +1128,8 @@ def run(entries, client=None, today=None):
         # when the NAVs were fetched, how recent the newest one is, and where they come from
         "as_of": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "latest_nav_date": max((r["latest_nav_date"] for r in ok if r.get("latest_nav_date")), default=None),
-        "source": {"name": "MFApi.in", "url": "https://www.mfapi.in/"},
+        # The name is also printed in the Excel and PDF reports. amfi_funds: how many funds have their newest days from AMFI (V96).
+        "source": {"name": "MFApi.in" + (" (newest days from AMFI)" if from_amfi else ""), "url": "https://www.mfapi.in/", "amfi_funds": len(from_amfi)},
     }
     if out["combined"]:
         live = [r for r in ok if r["active_sip"]]
