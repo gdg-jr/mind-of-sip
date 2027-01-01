@@ -216,8 +216,8 @@ Start typing in a fund name box (Add SIP, Edit, or "Switch to fund") and after 3
 
 ## V42
 
-- **Market holidays:** `app/holidays.json` holds the NSE equity trading holidays (2021 to 2026 official, 2027 tentative). "Next SIP date" now skips weekends and these holidays, with the reason in the tooltip and the exports. Add a new year to the file when NSE publishes it (December); a missing year counts as weekends only.
-- **Market Holidays** button in the Add SIPs grid shows one year's list, read only (`/api/holidays?year=`), with a Year drop-down for every year in the file (2021 to 2027). NSE publishes only the coming year, so nothing beyond 2027 exists yet; 2027 is marked tentative until the NSE circular is out (then replace it in `holidays.json` and set `"official": true`).
+- **Market holidays:** `app/holidays.json` holds the NSE equity trading holidays (2021 to 2027 official, 2028 tentative). "Next SIP date" now skips weekends and these holidays, with the reason in the tooltip and the exports. Add a new year to the file when NSE publishes it (December); a missing year counts as weekends only.
+- **Market Holidays** button in the Add SIPs grid shows one year's list, read only (`/api/holidays?year=`), with a Year drop-down for every year in the file (2021 to 2028). NSE publishes only the coming year; 2028 is marked tentative until its circular is out (then replace it in `holidays.json` and set `"official": true`).
 
 ## V43
 
@@ -675,3 +675,11 @@ MFApi.in copies its NAVs from AMFI and sometimes falls behind (in the last week 
 - **Not covered:** AMFI does not replace MFApi.in. Fund search and the older history still need it. Weekend NAVs of liquid funds are not taken from AMFI. AMFI's address (`www.amfiindia.com/api/nav-history`, the one its own NAV history page uses) is not a documented service, so it may change; the app then goes on with MFApi.in alone.
 - `SIP_AMFI=0` in the environment (`/etc/sip.env` on the server) turns this off.
 - Code: `load_navs_many` and the block above it in `app/calc.py`. Tests: `test_amfi.py`, `ui85.py`. No new packages, no database change.
+
+## V97: official 2027 market holidays, tentative 2028
+
+- **2027 is official.** NSE published its trading holiday circular for 2027 (NSE/CMTR/78111) on 22 Dec 2026. All 19 dates already in the app match it, so no SIP date changes; the red "Tentative" line and the * marks are gone for 2027 and the source line names the circular.
+- **2028 is added as tentative,** with the red notice. It has the same holidays as the 2027 list (14 on weekdays, 4 on a weekend; Good Friday and Ambedkar Jayanti fall on the same day, 14 Apr). The dates come from published 2028 calendars for India and were checked by calculating the moon's phase for Mumbai. "Next SIP date" uses them when it reaches 2028.
+- **Least certain (marked \*):** Id-Ul-Fitr 27 Feb, Bakri Id 6 May and Muharram 4 Jun depend on sighting the moon (for Bakri Id the calendars are split between Friday 5 and Saturday 6 May). Ram Navami is 3 Apr in most calendars and 4 Apr in one. Diwali-Balipratipada, 18 Oct, was worked out from the moon's phase only.
+- **When NSE publishes 2028** (expected late December 2027): replace the dates in `app/holidays.json`, remove the * marks, set `"official": true` and name the circular. Use the trading holidays circular, not the settlement one.
+- Tests: `test_holidays.py`, `ui86.py`. No new packages, no database change.

@@ -197,3 +197,7 @@ Screen change only (the top section: small brightness button, bigger greeting, f
 ## Updating to V96
 
 Missing recent NAVs are filled in from AMFI. Check there is no `.pem` file in the folder, then the same steps as every update: backup first (`sudo /usr/local/bin/sip-backup`), `scp`, `sudo bash deploy/update.sh`, Ctrl+F5. No new packages, no database change, nothing to set; do not run `setup-db.sh` again. The header says V96. Check: press Calculate; while MFApi.in is behind, the "Last updated" line shows a newer NAV date and "newest days from AMFI". If the date stays old, wait a minute and calculate again, then look for "AMFI not used" in `sudo journalctl -u sip -n 50`. The server must be able to reach `www.amfiindia.com` (HTTPS, outgoing).
+
+## Updating to V97
+
+Market holiday lists: 2027 is now the official NSE list (the dates are the same as before), and a tentative 2028 list is added. Check there is no `.pem` file in the folder, then the same steps as every update: backup first (`sudo /usr/local/bin/sip-backup`), `scp`, `sudo bash deploy/update.sh`, Ctrl+F5. No new packages, no database change, nothing to set; do not run `setup-db.sh` again. The header says V97. Check: press Market Holidays; 2027 has no red "Tentative" line any more, and Year 2028 shows 18 holidays with the red line.

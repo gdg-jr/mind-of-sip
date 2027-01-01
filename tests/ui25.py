@@ -65,7 +65,7 @@ try:
     # hosted vs not hosted
     srv = start(with_pw=False)
     cfg = httpx.get(BASE + "/api/config").json()
-    ok(cfg["hosted"] is False and cfg["version"] == "V96" and httpx.get(BASE + "/change-password").status_code == 404, "without a password set (your PC) there is no login or change page")
+    ok(cfg["hosted"] is False and cfg["version"] == "V97" and httpx.get(BASE + "/change-password").status_code == 404, "without a password set (your PC) there is no login or change page")
     stop(srv)
 
     # real browser: click through the pages
@@ -81,7 +81,7 @@ try:
         pg.screenshot(path="/tmp/login_changed.png")
         pg.fill("input[name=password]", NEW); pg.click("button"); pg.wait_for_selector("h1")
         ok(pg.locator("#logoutBtn").is_visible() and not pg.locator("#noLogin").is_visible(), "browser: signed in, Log out shown, '(standalone, no login)' hidden")
-        ok(pg.locator("#verLabel").inner_text() == "V96", "browser: header shows V96")
+        ok(pg.locator("#verLabel").inner_text() == "V97", "browser: header shows V97")
         ok(not errs, f"no page errors {errs}")
         b.close()
 finally:

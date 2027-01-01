@@ -1,5 +1,5 @@
 {
- "note": "NSE/BSE equity trading holidays (the days mutual fund NAVs are not declared for purchases). 2021 to 2026 are official; 2027 is tentative until NSE publishes its circular (normally in December). Add a new year here when it is published; a year that is missing is treated as weekends only.",
+ "note": "NSE/BSE equity trading holidays (the days mutual fund NAVs are not declared for purchases). 2021 to 2027 are official; 2028 is tentative until NSE publishes its circular (normally in the second half of December of the year before). When it is out: replace the dates, remove the * marks, set official to true and status to official, and name the circular in source. Use the TRADING holidays circular, not the settlement one (that has extra bank days such as 1 April). A year that is missing is treated as weekends only.",
  "years": {
   "2021": {
    "official": true,
@@ -504,9 +504,9 @@
    "status": "official"
   },
   "2027": {
-   "official": false,
-   "status": "tentative",
-   "source": "Tentative list from a broker's calendar (NSE has not published its 2027 circular yet). Moon-based dates (marked *) can move by a day",
+   "official": true,
+   "status": "official",
+   "source": "NSE trading holiday circular for 2027 (NSE/CMTR/78111, 22 Dec 2026)",
    "holidays": [
     {
      "date": "2027-01-26",
@@ -518,11 +518,11 @@
     },
     {
      "date": "2027-03-10",
-     "name": "Id-Ul-Fitr (Ramzan Eid) *"
+     "name": "Id-Ul-Fitr (Ramadan Eid)"
     },
     {
      "date": "2027-03-22",
-     "name": "Holi *"
+     "name": "Holi"
     },
     {
      "date": "2027-03-26",
@@ -546,11 +546,11 @@
     },
     {
      "date": "2027-05-17",
-     "name": "Bakri Id *"
+     "name": "Bakri Id"
     },
     {
      "date": "2027-06-16",
-     "name": "Muharram *"
+     "name": "Muharram"
     },
     {
      "date": "2027-08-15",
@@ -570,7 +570,7 @@
     },
     {
      "date": "2027-10-29",
-     "name": "Diwali Laxmi Pujan (Muhurat trading expected)"
+     "name": "Diwali Laxmi Pujan (Muhurat trading session)"
     },
     {
      "date": "2027-10-30",
@@ -578,10 +578,89 @@
     },
     {
      "date": "2027-11-14",
-     "name": "Guru Nanak Jayanti"
+     "name": "Prakash Gurpurb Sri Guru Nanak Dev"
     },
     {
      "date": "2027-12-25",
+     "name": "Christmas"
+    }
+   ]
+  },
+  "2028": {
+   "official": false,
+   "status": "tentative",
+   "source": "Tentative list put together from published 2028 festival calendars for India, using the same holidays as the NSE 2027 list (NSE publishes its 2028 circular around the end of December 2027)",
+   "holidays": [
+    {
+     "date": "2028-01-26",
+     "name": "Republic Day"
+    },
+    {
+     "date": "2028-02-23",
+     "name": "Mahashivratri"
+    },
+    {
+     "date": "2028-02-27",
+     "name": "Id-Ul-Fitr (Ramadan Eid) *"
+    },
+    {
+     "date": "2028-03-11",
+     "name": "Holi"
+    },
+    {
+     "date": "2028-04-03",
+     "name": "Shri Ram Navami *"
+    },
+    {
+     "date": "2028-04-07",
+     "name": "Shri Mahavir Jayanti"
+    },
+    {
+     "date": "2028-04-14",
+     "name": "Good Friday / Dr. Baba Saheb Ambedkar Jayanti"
+    },
+    {
+     "date": "2028-05-01",
+     "name": "Maharashtra Day"
+    },
+    {
+     "date": "2028-05-06",
+     "name": "Bakri Id *"
+    },
+    {
+     "date": "2028-06-04",
+     "name": "Muharram *"
+    },
+    {
+     "date": "2028-08-15",
+     "name": "Independence Day"
+    },
+    {
+     "date": "2028-08-23",
+     "name": "Ganesh Chaturthi"
+    },
+    {
+     "date": "2028-09-27",
+     "name": "Dussehra"
+    },
+    {
+     "date": "2028-10-02",
+     "name": "Mahatma Gandhi Jayanti"
+    },
+    {
+     "date": "2028-10-17",
+     "name": "Diwali Laxmi Pujan (Muhurat trading expected)"
+    },
+    {
+     "date": "2028-10-18",
+     "name": "Diwali-Balipratipada *"
+    },
+    {
+     "date": "2028-11-02",
+     "name": "Prakash Gurpurb Sri Guru Nanak Dev"
+    },
+    {
+     "date": "2028-12-25",
      "name": "Christmas"
     }
    ]
