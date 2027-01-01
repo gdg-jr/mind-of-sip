@@ -7,7 +7,8 @@ import { ist, download } from '../format.js';
 // "Last updated ... · latest NAV dated ... · Source: ..." line shown at the top of the Results and SIP Info cards
 export const UpdatedLine = ({ data }) => <span className="muted">Last updated: <strong style={{ color: 'var(--text)' }}>{ist(data.as_of)}</strong>
   {data.latest_nav_date ? ` · latest NAV dated ${data.latest_nav_date}` : ''}
-  {' '}· Source: <a href={data.source.url} target="_blank" rel="noopener" style={{ color: 'var(--series-1)' }}>{data.source.name}</a></span>;
+  {' '}· Source: <a href={data.source.url} target="_blank" rel="noopener" style={{ color: 'var(--series-1)' }}>MFApi.in</a>
+  {data.source.amfi_funds ? <>{', newest days from '}<a href="https://www.amfiindia.com/net-asset-value/nav-history" target="_blank" rel="noopener" style={{ color: 'var(--series-1)' }}>AMFI</a></> : null}</span>;
 
 // Every export follows the View that is selected (institution / fund) and the row order you arranged. The server builds the file from the
 // results we already have, so what you download is exactly what is on screen.

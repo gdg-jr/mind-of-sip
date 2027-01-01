@@ -27,6 +27,8 @@ CATEGORY = {1: "Equity Scheme - Flexi Cap Fund", 2: "Equity Scheme - Flexi Cap F
 EXTRA = [(1000 + i, f"ICICI Prudential Test Fund {i:02d} Direct Plan Growth") for i in range(45)] + \
         [(2000, "Axis Bluechip Fund Regular Plan IDCW"), (2001, "Axis Bluechip Fund Direct Plan Growth"), (2002, "Aaa Unknown House Fund Direct Growth")]
 def handler(req):
+    if "amfiindia" in req.url.host:   # V96: AMFI has nothing newer, so every other test keeps its numbers (test_amfi.py has its own answers)
+        return httpx.Response(200, json={"message": "No records to display"})
     if req.url.path.rstrip("/").endswith("/mf") and "search" not in req.url.path:
         lim, off = int(req.url.params.get("limit", 100000)), int(req.url.params.get("offset", 0))
         allr = [{"schemeCode": k, "schemeName": v[0]} for k, v in FUNDS.items()] + [{"schemeCode": c, "schemeName": n} for c, n in EXTRA]
