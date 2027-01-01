@@ -19,7 +19,7 @@ try:
             pg.goto("http://127.0.0.1:8765" + url); pg.wait_for_selector("#f_name")
             # a tall page: many SIP lines with results shown
             for i in range(14):
-                pg.fill("#f_name", "HDFC Flexi Cap Fund Direct Growth" if i % 2 == 0 else "Parag Parikh Flexi Cap Fund Direct Growth"); pg.fill("#f_year", str(2020 + i % 4)); pg.fill("#f_day", str(1 + i))
+                pg.fill("#f_name", "HDFC Flexi Cap Fund Direct Growth" if i % 2 == 0 else "Parag Parikh Flexi Cap Fund Direct Growth"); pg.fill("#f_year", str(2020 + i % 4)); pg.fill("#f_day", str(1 + i)); pg.fill("#f_amt", "5000")
                 pg.get_by_role("button", name="Add SIP", exact=True).click()
             pg.get_by_role("button", name="Calculate", exact=True).click(); pg.wait_for_selector("#results .card"); time.sleep(.8)
             rows = pg.locator("#entries tbody tr"); n = rows.count(); last = rows.nth(n - 1)

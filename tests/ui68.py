@@ -51,7 +51,7 @@ try:
         ok(pg.locator("#legacyBox").count() == 0 and "HDFC Flexi" in pg.inner_text("body") and "SBI Bluechip" in pg.inner_text("body"), "after a reload the list comes from the server")
         ok(pg.evaluate("localStorage.getItem('sip-entries')") is None, "accounts mode never writes the list to the browser")
         # add a line: saved by itself
-        pg.fill("#f_name", "Parag Parikh Flexi Cap Fund Direct Growth"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(1.8)
+        pg.fill("#f_name", "Parag Parikh Flexi Cap Fund Direct Growth"); pg.fill("#f_amt", "5000"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(1.8)
         ok(len(ids(pg)) == 2, "V93: a new line is NOT saved by itself")
         pg.click("#updateDb"); pg.wait_for_selector("#savedmodal"); pg.click("#saved_ok"); time.sleep(.3)
         ok(len(ids(pg)) == 3 and pg.inner_text("#saveState") == "Hi, Gee", "V93: the Update button saves the new line")
@@ -64,14 +64,14 @@ try:
         p2.goto(B); p2.wait_for_selector("#au_email"); p2.fill("#au_email", "G@Example.com"); p2.fill("#au_pw", PW); p2.click("#au_go"); p2.wait_for_selector("#f_name")
         time.sleep(.5); ok(sorted(ids(p2)) == sorted(ids(pg)) and "Parag Parikh" in p2.inner_text("body"), "second browser signs in and sees the same 3 lines")
         # conflict: browser 2 saves first, then browser 1 (stale) tries to save
-        p2.fill("#f_name", "HDFC Small Cap Fund Direct Growth"); p2.get_by_role("button", name="Add SIP", exact=True).click(); p2.click("#updateDb"); p2.wait_for_selector("#savedmodal"); p2.click("#saved_ok")
+        p2.fill("#f_name", "HDFC Small Cap Fund Direct Growth"); p2.fill("#f_amt", "5000"); p2.get_by_role("button", name="Add SIP", exact=True).click(); p2.click("#updateDb"); p2.wait_for_selector("#savedmodal"); p2.click("#saved_ok")
         ok(len(ids(p2)) == 4, "browser 2 saved a 4th line")
-        pg.fill("#f_name", "Axis Bluechip Fund Direct Growth"); pg.get_by_role("button", name="Add SIP", exact=True).click(); pg.click("#updateDb"); pg.wait_for_selector("#savedmodal"); pg.click("#saved_ok"); time.sleep(.5)
+        pg.fill("#f_name", "Axis Bluechip Fund Direct Growth"); pg.fill("#f_amt", "5000"); pg.get_by_role("button", name="Add SIP", exact=True).click(); pg.click("#updateDb"); pg.wait_for_selector("#savedmodal"); pg.click("#saved_ok"); time.sleep(.5)
         ok("changed in another window" not in pg.inner_text("body") and len(ids(pg)) == 4 and "Axis Bluechip" in " ".join(e["fund_name"] for e in api_list(pg)["entries"]) and "HDFC Small Cap" not in " ".join(e["fund_name"] for e in api_list(pg)["entries"]),
            "V93: browser 1 (stale) OVERWRITES the other browser's list")
         # change password
         pg.click("#settingsBtn"); pg.click("#accountBtn"); pg.wait_for_selector("#ac_email"); ok(pg.inner_text("#ac_email") == "g@example.com", "Account window shows the email")
-        pg.fill("#ac_cur", "wrong wrong wrong"); pg.fill("#ac_new", PW2); pg.fill("#ac_new2", PW2); pg.click("#ac_pwgo"); pg.wait_for_selector("#ac_msg")
+        pg.click("#acctmodal summary:has-text('Change password')"); pg.fill("#ac_cur", "wrong wrong wrong"); pg.fill("#ac_new", PW2); pg.fill("#ac_new2", PW2); pg.click("#ac_pwgo"); pg.wait_for_selector("#ac_msg")
         ok("current password is wrong" in pg.inner_text("#ac_msg"), "wrong current password refused")
         pg.fill("#ac_cur", PW); pg.click("#ac_pwgo"); time.sleep(1); ok("Password changed" in pg.inner_text("#ac_msg"), "password changed: " + pg.inner_text("#ac_msg"))
         ok(pg.evaluate("fetch('/api/auth/me').then(r => r.status)") == 200, "this browser stays signed in")

@@ -31,14 +31,16 @@ try:
             ok(sip.is_disabled() and lump.is_disabled(), label + ": still off for a name that is not a fund")
             ok(pg.locator("#f_hint").is_visible(), label + ": a short note says no fund has this name")
             pg.fill("#f_name", HDFC); time.sleep(.8)
-            ok(sip.is_enabled() and lump.is_enabled(), label + ": on once the name matches a fund")
+            ok(pg.input_value("#f_amt") == "" and sip.is_disabled() and lump.is_disabled(), label + ": V95: the amount starts blank and the buttons wait for it")
+            pg.fill("#f_amt", "0"); ok(sip.is_disabled() and lump.is_disabled(), label + ": V95: amount 0 keeps them off")
+            pg.fill("#f_amt", "5000"); ok(sip.is_enabled() and lump.is_enabled(), label + ": on once the name matches a fund and there is an amount")
             ok(not pg.locator("#f_hint").is_visible(), label + ": the note goes away")
             col = sip.evaluate("b => getComputedStyle(b).backgroundColor")
             r, g, bl = [int(x) for x in col[col.index('(') + 1:-1].split(',')[:3]]
             ok(bl > r > g and r < 120 and bl < 170, label + f": Add SIP is dark purple {col}")
             pg.fill("#f_year", "2024"); pg.select_option("#f_month", "2"); pg.fill("#f_day", "12"); sip.click(); time.sleep(.5)
             ok("2024" in pg.inner_text("#entries") or pg.locator("#entries tbody tr, table tr").count() > 1, label + ": a real fund is added")
-            ok(pg.input_value("#f_name") == "" and sip.is_disabled(), label + ": the box clears after adding and the buttons go off again")
+            ok(pg.input_value("#f_name") == "" and pg.input_value("#f_amt") == "" and sip.is_disabled(), label + ": the box clears after adding and the buttons go off again")
             # the finder's second tick
             pg.get_by_role("button", name="Find fund name").click(); pg.wait_for_selector("#fd_regular"); time.sleep(.8)
             ok(pg.is_checked("#fd_direct") and not pg.is_checked("#fd_regular"), label + ": finder: Direct ticked, Regular not (default)")

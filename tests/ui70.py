@@ -49,7 +49,7 @@ try:
         # an account from before V77
         pg.click("#au_signin"); pg.fill("#au_email", "old@example.com"); pg.fill("#au_pw", PW); pg.click("#au_go"); pg.wait_for_selector("#f_name", timeout=15000)
         ok(pg.inner_text("#saveState") == "Hi, there", "account without a name: 'Hi, there'")
-        pg.click("#settingsBtn"); pg.click("#accountBtn"); pg.wait_for_selector("#ac_first")
+        pg.click("#settingsBtn"); pg.click("#accountBtn"); pg.wait_for_selector("#ac_missing"); pg.click("summary:has-text('Your name and username')"); pg.wait_for_selector("#ac_first")
         ok("add your name and a username" in pg.inner_text("#acctmodal").lower(), "Account window asks to add the name and username")
         pg.fill("#ac_first", "Old"); pg.fill("#ac_last", "Timer"); pg.fill("#ac_user", "oldtimer"); pg.click("#ac_pfgo"); pg.wait_for_selector("#ac_pfmsg")
         pg.keyboard.press("Escape"); time.sleep(.3)

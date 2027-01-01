@@ -11,7 +11,7 @@ B = "http://127.0.0.1:8765/"; PW = "first long password!"
 def api_list(pg): return pg.evaluate("fetch('/api/list').then(r => r.json())")
 def n_saved(pg): return len(api_list(pg)["entries"])
 def blink(pg): return pg.locator("#sipbody td.num .live, td.num .live").count()
-def add(pg, name): pg.fill("#f_name", name); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.3)
+def add(pg, name): pg.fill("#f_name", name); pg.fill("#f_amt", "5000"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.3)
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(); errs = []

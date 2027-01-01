@@ -27,6 +27,11 @@
   label { display: inline-block; margin-right: 12px; font-size: 13px; color: var(--text-2); }
   input, select { padding: 6px; margin-top: 2px; display: block; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
   input[type=file] { display: inline; border: none; }
+  /* V95: 'Choose File' and 'Import transactions' share one look. The browser draws 'Choose File' itself, so its usual look is written out here
+     and given to both; it is the same light grey at every brightness. */
+  input[type=file]::file-selector-button, button.b-file { font: 13.333px Arial, sans-serif; padding: 2px 8px; border: 1px solid #767676; border-radius: 3px; background: #efefef; color: #000; cursor: pointer; }
+  input[type=file]::file-selector-button { margin: 0 4px 0 0; }
+  input[type=file]::file-selector-button:hover, button.b-file:hover { background: #e0e0e0; }
   input.name { width: 300px; }
   button { padding: 8px 14px; border: 1px solid var(--border); background: var(--btn); color: var(--text); border-radius: 6px; cursor: pointer; }
   /* V76: faded logo behind the sign-in screen, the same background the old login page had */
@@ -122,6 +127,7 @@
     h1 { font-size: 19px; } h2 { font-size: 16px; }
     .card { padding: 12px; }
     button { min-height: 40px; font-size: 14px; }
+    input[type=file]::file-selector-button { min-height: 40px; font-size: 14px; } button.b-file { font-size: 14px; }   /* V95: still alike on a phone */
     input, select { min-height: 38px; font-size: 16px; }   /* 16px stops iPhones zooming in on focus */
     input.name { width: 100%; box-sizing: border-box; }
     .row > label, .bar > label { flex: 1 1 130px; margin-right: 0; }
@@ -155,7 +161,7 @@
     #entries td.act { position: absolute; top: 6px; right: 8px; width: auto; padding: 0; }
     #entries td.act button { min-height: 38px; min-width: 44px; padding: 4px 10px; }
     #entries td.fn { padding-right: 54px; }
-    #saveState { white-space: nowrap; font-size: 12px; }
+    #saveState.muted { white-space: nowrap; font-size: 12px; } #saveState.hello { font-size: 17px; max-width: 45vw; }
     /* V86: phone header: the right-hand group may wrap and must never push the gear past the page edge; the logo and Guide share the card's full width */
     .hdrright { flex-wrap: wrap; gap: 8px !important; max-width: 100%; }
     .hdrright .seg input[type=range] { width: 56px; margin: 0 4px; }
@@ -171,6 +177,12 @@
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
   .seg input[type=range] { width: 120px; margin: 0 8px; padding: 0; cursor: pointer; accent-color: var(--series-1); }
   .seg { align-items: center; }
+  /* V95: the brightness control at rest (BrightnessControl.jsx): a symbol and a tiny bar filled up to the present level */
+  button.brsmall { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; line-height: 1.2; }
+  .brbar { width: 28px; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .brbar > span { display: block; height: 100%; background: var(--series-1); }
+  /* V95: 'Hi, <first name>' in the header; a very long name is cut with dots instead of pushing the gear away */
+  .hello { font-size: 20px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
   .seg button { border: 0; border-radius: 0; margin: 0; background: transparent; padding: 6px 12px; }
   .seg button[aria-pressed="true"] { background: var(--series-1); color: #fff; }
   .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--series-2); color: var(--series-2); margin-right: 6px; }
