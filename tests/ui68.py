@@ -9,7 +9,7 @@ d = tempfile.mkdtemp(prefix="sipui")
 env = dict(os.environ, SIP_ACCOUNTS="1", SIP_DB_URL="sqlite:///" + d + "/t.db", SIP_SECRET="s" * 40, SIP_SIGNUP="open", SIP_DATA_DIR=d, ANYFUND="1")
 srv = subprocess.Popen([sys.executable, "serve_mock.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env); time.sleep(3.5)
 B = "http://127.0.0.1:8765/"
-PW, PW2 = "first long password!", "second long password!"
+PW, PW2 = "73a1", "82b2"      # V98: 4 characters, the shortest allowed, all the way through the screens
 def entry(id, name, y, m, d_, amt):
     return {"id": id, "kind": "sip", "fund_name": name, "start_year": y, "start_month": m, "day_of_month": d_, "amount": amt, "end_date": None, "redemptions": [], "pauses": [], "switched_from": None}
 LEG = [entry("l1", "HDFC Flexi Cap Fund Direct Growth", 2022, 1, 5, 5000), entry("l2", "SBI Bluechip Fund Direct Growth", 2022, 3, 10, 2000)]
@@ -28,8 +28,8 @@ try:
         ok("Wrong username, email or password" in pg.inner_text("#au_err"), "wrong sign-in: " + pg.inner_text("#au_err"))
         # create account: checks
         pg.click("#au_toggle"); ok(pg.locator("#au_pw2").count() == 1 and pg.locator("#au_title").inner_text() == "Create your account", "switches to create account")
-        pg.fill("#au_first", "Gee"); pg.fill("#au_last", "Dee"); pg.fill("#au_user", "gdg"); pg.fill("#au_email", "g@example.com"); pg.fill("#au_pw", "short"); pg.fill("#au_pw2", "short"); pg.click("#au_go")
-        ok("at least 12" in pg.inner_text("#au_err"), "short password refused: " + pg.inner_text("#au_err"))
+        pg.fill("#au_first", "Gee"); pg.fill("#au_last", "Dee"); pg.fill("#au_user", "gdg"); pg.fill("#au_email", "g@example.com"); pg.fill("#au_pw", "abc"); pg.fill("#au_pw2", "abc"); pg.click("#au_go")
+        ok("at least 4" in pg.inner_text("#au_err"), "short password refused: " + pg.inner_text("#au_err"))
         pg.fill("#au_pw", PW); pg.fill("#au_pw2", PW + "x"); pg.click("#au_go")
         ok("do not match" in pg.inner_text("#au_err"), "mismatch refused")
         pg.fill("#au_pw2", PW); pg.click("#au_go"); pg.wait_for_selector("#au_note", timeout=15000)

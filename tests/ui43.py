@@ -9,7 +9,7 @@ try:
         b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1300, "height": 800}); pg.goto("http://127.0.0.1:8792/login"); time.sleep(.5)
         ok(pg.evaluate("getComputedStyle(document.body,'::before').opacity") == "0.07", "watermark opacity 0.07")
         pg.screenshot(path="/tmp/login2.png")
-        ok(pg.locator(".ver").inner_text() == "V97", "version still shown")
+        ok(pg.locator(".ver").inner_text() == "V98", "version still shown")
         m = b.new_page(viewport={"width": 390, "height": 760}); m.goto("http://127.0.0.1:8792/login"); time.sleep(.4); m.screenshot(path="/tmp/login2m.png"); ok(m.evaluate("document.documentElement.scrollWidth") <= 390, "phone fits")
         pg.fill("input[type=password]", "testpw-123"); pg.keyboard.press("Enter"); pg.wait_for_selector("h1"); ok(True, "login still works")
 finally: srv.kill()

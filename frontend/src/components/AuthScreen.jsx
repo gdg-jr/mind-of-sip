@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MIN_LEN } from '../passwordRule.js';
 
 // V76: the sign-in / create-account screen, shown instead of the app when accounts are on and nobody is signed in.
 // 'cfg.signup' says whether new accounts may be created (the site owner can switch that off on the server). After a successful sign-in or sign-up
@@ -7,7 +8,6 @@ import { useState } from 'react';
 // switches to the password-only form; the admin has no account (the list stays in this browser) and gets the Admin button in the page header.
 // After a successful SIGN-UP the person is NOT signed in: the screen returns to 'Sign in' with a note and the new username filled in.
 // The faded logo behind the screen is the background of the old login page (class 'authbg' in styles.css).
-const MIN_LEN = 12;     // same minimum as the server (app/accounts.py)
 
 export default function AuthScreen({ cfg, onDone }) {
   const [mode, setMode] = useState('in');   // 'in' = sign in (username or email), 'shared' = admin login (password only), 'up' = create account

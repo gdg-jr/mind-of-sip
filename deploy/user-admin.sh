@@ -22,7 +22,7 @@ case "$CMD" in
           read -r -p "Delete $2 and their saved list for good? Type yes: " A; [ "$A" = yes ] || { echo "Cancelled."; exit 1; }
           run_py delete "$2" ;;
   reset-password) [ -n "${2:-}" ] || { echo "Usage: ... reset-password EMAIL"; exit 1; }
-          read -r -s -p "New password for $2 (12+ characters): " P; echo; read -r -s -p "Again: " P2; echo
+          read -r -s -p "New password for $2 (4+ characters): " P; echo; read -r -s -p "Again: " P2; echo
           [ "$P" = "$P2" ] || { echo "They did not match. Nothing changed."; exit 1; }
           NEWPW="$P" run_py reset-password "$2" ;;
   signup) case "${2:-}" in open|closed) ;; *) echo "Usage: ... signup open|closed"; exit 1;; esac

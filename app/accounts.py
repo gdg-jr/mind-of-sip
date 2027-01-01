@@ -46,7 +46,11 @@ SECRET = os.environ.get("SIP_SECRET") or secrets.token_hex(32)
 SECURE = os.environ.get("SIP_COOKIE_SECURE", "") == "1"
 COOKIE = "sip_session"          # same cookie name as the old shared-password login; an old cookie simply fails the check and is ignored
 DAYS = 30
-MIN_LEN, MAX_LEN = 12, 200      # allowed password length
+# Allowed password length. V98: the minimum went from 12 to 4 (G's choice). It is checked only when a password is SET (sign-up, change, admin reset,
+# deploy/user-admin.sh), never at sign-in, so older passwords keep working. A short password is easy to guess: what holds guessing back is the
+# wrong-password limit (LIMIT / FAIL_WINDOW below), so do not loosen that. The screens show the same number from frontend/src/passwordRule.js.
+# The admin (shared) password is separate: its page in auth.py keeps 12.
+MIN_LEN, MAX_LEN = 4, 200
 MAX_BODY = 8 * 1024 * 1024      # biggest request body accepted (the Excel upload is far smaller)
 MAX_ROW_BYTES = 100_000         # biggest single list line
 

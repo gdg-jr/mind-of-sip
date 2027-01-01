@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
+import { MIN_LEN } from '../passwordRule.js';
 
 // V76: the Account window: who you are signed in as, (V77) your first name, last name and username, change the password.
 // Changing the password signs every OTHER browser out; this one stays signed in. (V78: there is no 'Delete my account' here any more: only the admin can delete or lock accounts.)
@@ -55,7 +56,7 @@ export default function AccountWindow({ email, profile, onProfile, onClose }) {
       <details style={{ marginTop: 16 }}><summary><b>Change password</b></summary>
         <form onSubmit={changePw}>
           <label style={{ display: 'block', margin: '8px 0 0' }}>Current password<input id="ac_cur" type="password" value={cur} onChange={(e) => setCur(e.target.value)} required autoComplete="current-password" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
-          <label style={{ display: 'block', margin: '8px 0 0' }}>New password (at least 12 characters)<input id="ac_new" type="password" value={nw} onChange={(e) => setNw(e.target.value)} required autoComplete="new-password" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
+          <label style={{ display: 'block', margin: '8px 0 0' }}>New password (at least {MIN_LEN} characters)<input id="ac_new" type="password" value={nw} onChange={(e) => setNw(e.target.value)} required autoComplete="new-password" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
           <label style={{ display: 'block', margin: '8px 0 0' }}>New password again<input id="ac_new2" type="password" value={nw2} onChange={(e) => setNw2(e.target.value)} required autoComplete="new-password" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
           {msg && <p id="ac_msg" className={msg.good ? 'pos' : 'neg'} role="alert" style={{ margin: '8px 0 0' }}>{msg.text}</p>}
           <button id="ac_pwgo" className="primary" disabled={busy} style={{ marginTop: 10 }}>Change password</button>

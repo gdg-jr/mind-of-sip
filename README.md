@@ -683,3 +683,10 @@ MFApi.in copies its NAVs from AMFI and sometimes falls behind (in the last week 
 - **Least certain (marked \*):** Id-Ul-Fitr 27 Feb, Bakri Id 6 May and Muharram 4 Jun depend on sighting the moon (for Bakri Id the calendars are split between Friday 5 and Saturday 6 May). Ram Navami is 3 Apr in most calendars and 4 Apr in one. Diwali-Balipratipada, 18 Oct, was worked out from the moon's phase only.
 - **When NSE publishes 2028** (expected late December 2027): replace the dates in `app/holidays.json`, remove the * marks, set `"official": true` and name the circular. Use the trading holidays circular, not the settlement one.
 - Tests: `test_holidays.py`, `ui86.py`. No new packages, no database change.
+
+## V98: account passwords can be 4 characters
+
+- **The shortest account password is now 4 characters** (it was 12). This holds everywhere an account password is set: Create account, Account > Change password, Admin > Reset password, and `deploy/user-admin.sh reset-password`. Longer passwords are still fine (up to 200), and existing passwords keep working; nobody has to change anything.
+- **The admin password is not changed by this.** It is set on the server with `deploy/change-password.sh`. Keep it long: it can reset or delete every account. The change-password page of the older one-password mode still asks for 12.
+- **A short password is easier to guess.** What holds guessing back is the wrong-password limit: 5 wrong tries per sign-in name and 20 per internet address in 10 minutes, then a wait. Avoid 1234, 0000 and birth years, and prefer letters with digits.
+- Code: `MIN_LEN` in `app/accounts.py` (the rule) and `frontend/src/passwordRule.js` (what the screens show). Tests: `test_accounts.py`, `test_admin.py`, `ui68.py`, `ui76.py`. No new packages, no database change.
