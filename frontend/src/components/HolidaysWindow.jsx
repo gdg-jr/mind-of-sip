@@ -41,8 +41,9 @@ export default function HolidaysWindow({ onClose }) {
   } else {
     body = (
       <>
+        {/* V97: shown for any year whose "official" flag in holidays.json is false (now 2028), so next year only the file has to change */}
         {!d.official && (
-          <p className="neg" style={{ margin: '6px 0' }}><b>Tentative.</b> NSE has not published its {d.year} list yet. Dates marked * follow the moon and can move by a day. This is replaced by the official list when it is out.</p>
+          <p className="neg" style={{ margin: '6px 0' }}><b>Tentative.</b> NSE has not published its {d.year} list yet. Dates marked * are the least certain and can move by a day. This is replaced by the official list when it is out, normally in late December {d.year - 1}.</p>
         )}
         <p className="muted" style={{ margin: '6px 0' }}>
           {d.weekday_count} weekday closures{d.weekend_count ? ` and ${d.weekend_count} holidays that fall on a weekend` : ''}. Past dates are greyed. Saturdays and Sundays are always closed.

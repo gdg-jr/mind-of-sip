@@ -16,7 +16,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); pg = b.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(B + "/"); pg.wait_for_selector("#f_name"); time.sleep(.5)
-        ok(pg.locator("#verLabel").inner_text() == "V96", "main page shows V96")
+        ok(pg.locator("#verLabel").inner_text() == "V97", "main page shows V97")
         ok(pg.locator("#previewTag").count() == 0 and "React preview" not in pg.inner_text("body"), "no 'React preview' tag")
         ok(pg.locator("#classicLink").count() == 0 and "Classic page" not in pg.inner_text("body"), "no link to a classic page")
         pg.goto(B + "/classic"); pg.wait_for_selector("#f_name"); ok(pg.url.rstrip("/") == B, "typing /classic lands on the main page")
