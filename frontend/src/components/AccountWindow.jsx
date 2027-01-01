@@ -11,7 +11,6 @@ export default function AccountWindow({ email, profile, onProfile, onClose }) {
   const [pf, setPf] = useState({ first_name: profile.first_name, last_name: profile.last_name, username: profile.username });
   const [pfMsg, setPfMsg] = useState(null);
   const missing = !profile.first_name || !profile.last_name || !profile.username;
-  const [startMissing] = useState(missing);     // which section starts open is decided once, so it does not fold itself shut after saving
 
   // one place for the calls: returns {ok, detail}
   const post = async (url, body) => {
@@ -43,8 +42,9 @@ export default function AccountWindow({ email, profile, onProfile, onClose }) {
   return (
     <Modal id="acctmodal" label="Your account" title="Your account" titleId="ac_title" maxWidth={460} onClose={onClose}>
       <p>Signed in as <b id="ac_email">{email}</b></p>
-      <details open={startMissing}><summary><b>Your name and username</b></summary>
-        {missing && <p className="muted" style={{ lineHeight: 1.5 }}>Please add your name and a username. You can then sign in with the username or the email.</p>}
+      {/* V95: both sections start folded. The reminder for old accounts without a name stands above them, otherwise nobody would see it. */}
+      {missing && <p className="muted" id="ac_missing" style={{ lineHeight: 1.5 }}>Please add your name and a username (open “Your name and username”). You can then sign in with the username or the email.</p>}
+      <details><summary><b>Your name and username</b></summary>
         <form onSubmit={saveProfile}>
           <label style={{ display: 'block', margin: '8px 0 0' }}>First name<input id="ac_first" value={pf.first_name} onChange={(e) => setPf({ ...pf, first_name: e.target.value })} required maxLength={100} style={{ width: '100%', boxSizing: 'border-box' }} /></label>
           <label style={{ display: 'block', margin: '8px 0 0' }}>Last name<input id="ac_last" value={pf.last_name} onChange={(e) => setPf({ ...pf, last_name: e.target.value })} required maxLength={100} style={{ width: '100%', boxSizing: 'border-box' }} /></label>
@@ -52,7 +52,7 @@ export default function AccountWindow({ email, profile, onProfile, onClose }) {
           {pfMsg && <p id="ac_pfmsg" className={pfMsg.good ? 'pos' : 'neg'} role="alert" style={{ margin: '8px 0 0' }}>{pfMsg.text}</p>}
           <button id="ac_pfgo" className="primary" disabled={busy} style={{ marginTop: 10 }}>Save</button>
         </form></details>
-      <details open={!startMissing} style={{ marginTop: 16 }}><summary><b>Change password</b></summary>
+      <details style={{ marginTop: 16 }}><summary><b>Change password</b></summary>
         <form onSubmit={changePw}>
           <label style={{ display: 'block', margin: '8px 0 0' }}>Current password<input id="ac_cur" type="password" value={cur} onChange={(e) => setCur(e.target.value)} required autoComplete="current-password" style={{ width: '100%', boxSizing: 'border-box' }} /></label>
           <label style={{ display: 'block', margin: '8px 0 0' }}>New password (at least 12 characters)<input id="ac_new" type="password" value={nw} onChange={(e) => setNw(e.target.value)} required autoComplete="new-password" style={{ width: '100%', boxSizing: 'border-box' }} /></label>

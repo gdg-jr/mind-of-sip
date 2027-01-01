@@ -25,7 +25,7 @@ try:
         pg.click("#settingsBtn"); pg.click("h1"); time.sleep(.2); ok(pg.locator("#setmenu").count() == 0, "a click elsewhere closes it")
         pg.click("#settingsBtn"); pg.click("#accountBtn"); pg.wait_for_selector("#ac_email"); ok(pg.locator("#setmenu").count() == 0, "Account opens its window and the menu closes"); pg.keyboard.press("Escape")
         # the Actions button is the same gear
-        pg.fill("#f_name", "HDFC Flexi Cap Fund Direct Growth"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.4)
+        pg.fill("#f_name", "HDFC Flexi Cap Fund Direct Growth"); pg.fill("#f_amt", "5000"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.4)
         ab = pg.locator("#entries .actbtn").first
         ok(ab.locator("svg").count() == 1 and ab.inner_text().strip() == "" and ab.get_attribute("aria-label") == "Actions", "Actions button is the gear symbol")
         ab.click(); pg.wait_for_selector("#actmenu button"); ok("Edit" in pg.inner_text("#actmenu"), "it still opens the Actions menu")

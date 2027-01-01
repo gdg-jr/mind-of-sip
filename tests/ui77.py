@@ -20,9 +20,9 @@ try:
             pg.fill("#au_email", "gdg"); pg.fill("#au_pw", "first long password!"); pg.click("#au_go"); pg.wait_for_selector("#f_name")
             if w == 360:
                 for n in ["HDFC Flexi Cap Fund Direct Growth", "SBI Bluechip Fund Direct Growth"]:
-                    pg.fill("#f_name", n); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.2)
+                    pg.fill("#f_name", n); pg.fill("#f_amt", "5000"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.2)
                 pg.click("#updateDb"); pg.wait_for_selector("#savedmodal"); pg.click("#saved_ok")
-                pg.fill("#f_name", "Axis Bluechip Fund Direct Growth"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.3)
+                pg.fill("#f_name", "Axis Bluechip Fund Direct Growth"); pg.fill("#f_amt", "5000"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.3)
                 pg.reload(); pg.wait_for_selector("#f_name")
             nums = pg.locator("#entries td.num")
             ok(nums.count() >= 1 and all(nums.nth(i).is_visible() for i in range(nums.count())), f"{w}px: row numbers visible ({nums.count()})")
@@ -32,7 +32,7 @@ try:
             g = pg.locator("#entries tbody tr").first
             ok(g.locator("td.act button").bounding_box()["y"] < g.locator("td.f").first.bounding_box()["y"], f"{w}px: gear on the top row of the card")
             if w == 360:
-                pg.fill("#f_name", "Kotak Flexicap Fund Direct Growth"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.3)
+                pg.fill("#f_name", "Kotak Flexicap Fund Direct Growth"); pg.fill("#f_amt", "5000"); pg.get_by_role("button", name="Add SIP", exact=True).click(); time.sleep(.3)
                 ok(pg.locator("#entries td.num .live").count() == 1 and pg.locator("#entries td.num .live").is_visible(), "an unsaved line's number blinks on the phone card")
         b.close()
 finally: srv.terminate()

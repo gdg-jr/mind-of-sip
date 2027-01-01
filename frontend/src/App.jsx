@@ -192,6 +192,8 @@ export default function App({ account = null, admin = false }) {
   const current = c && c.monthly_total ? { monthly: c.monthly_total, value: c.current_value } : null;
   const nextNote = calc.nextAt ? 'Next refresh around ' + calc.nextAt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }) + ' IST' : '';
 
+  const greeting = saveState !== 'saving' && saveState !== 'error' && !sl.changes;   // nothing to report: the header greets
+
   // after Close app the page is replaced by a short goodbye (same words as the old classic page (retired in V69))
   if (closed) return (
     <div style={{ maxWidth: 520, margin: '15vh auto', font: '16px system-ui,sans-serif', textAlign: 'center' }}>
@@ -211,7 +213,8 @@ export default function App({ account = null, admin = false }) {
           <BrightnessControl level={level} onChange={setLevel} />
           {config.can_shutdown && <button id="closeBtn" onClick={closeApp}>Close app</button>}
           {/* V77: 'Hi, <first name>' takes the place of the old 'Saved' note; while saving, and when a save fails, the header still says so */}
-          {account && <span id="saveState" className="muted" aria-live="polite" title="Your list is saved on the server">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : sl.changes ? sl.changes + ' unsaved' : 'Hi, ' + (profile.first_name || 'there')}</span>}
+          {/* V95: the greeting is big and bold; the working notes (Saving…, N unsaved) stay small so the two are not confused */}
+          {account && <span id="saveState" className={greeting ? 'hello' : 'muted'} aria-live="polite" title="Your list is saved on the server">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : sl.changes ? sl.changes + ' unsaved' : 'Hi, ' + (profile.first_name || 'there')}</span>}
           {/* V85: signed-in users get ONE settings (gear) button; Account and Log out are inside it. Admin and guests keep their buttons as before. */}
           {account && <SettingsMenu title={'Settings (signed in as ' + account.email + ')'} items={[
             { id: 'accountBtn', label: 'Account', title: 'Your name, username and password', onClick: () => setOpen('account') },
@@ -237,7 +240,7 @@ export default function App({ account = null, admin = false }) {
             <a href="/api/template">Download template</a></p>
           {/* V91: read a statement (CSV, Excel, JSON, PDF) and let the program work out the SIPs */}
           <p className="muted" style={{ marginTop: 6 }}>Or import your transactions from a statement (CSV, Excel, JSON or PDF) and let the program work out the SIPs:{' '}
-            <button id="impBtn" className="b-blue" onClick={() => { window.scrollTo(0, 0); setImporting(true); }} title="Read a transaction statement and propose the rows for you to check">Import transactions</button></p>
+            <button id="impBtn" className="b-file" onClick={() => { window.scrollTo(0, 0); setImporting(true); }} title="Read a transaction statement and propose the rows for you to check">Import transactions</button></p>
         </div>
         <div className="brandcol" style={{ flex: '0 1 250px', width: 250, maxWidth: '100%', marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <img className="brand" src="/static/logo.png" alt="Mind of SIP by gdg" style={{ width: '100%', height: 'auto', borderRadius: 14 }} />

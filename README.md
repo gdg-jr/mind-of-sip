@@ -77,7 +77,7 @@ has Row, Fund Name, Date, Amount (blank = entire holding), Switched To Row
 
 ## Brightness (Bright to Dark)
 
-The control at the top right has a **Bright** button, a **Dark** button and a slider between them. The slider gives any shade of grey in between; the text color shifts gradually from near-black to near-white with the background (and always keeps enough contrast to read). The app always starts Bright; once you move the slider (or pick Dark) the app remembers the setting in this browser. Charts re-colour as you let go of the slider and keep your selections.
+The small ☀ button at the top right (V95) opens the control, which has a **Bright** button, a **Dark** button and a slider between them. The slider gives any shade of grey in between; the text color shifts gradually from near-black to near-white with the background (and always keeps enough contrast to read). The app always starts Bright; once you move the slider (or pick Dark) the app remembers the setting in this browser. Charts re-colour as you let go of the slider and keep your selections.
 
 ## Your list survives a refresh
 
@@ -655,3 +655,12 @@ Each new fund house used to need a new version (HDFC in V91.1, Axis in V91.4), b
 - **Not covered:** scanned statements (pictures). Two tables side by side on a page are not tested.
 - Tests: `test_pdf.py` (a made-up statement in the ICICI manner, 100 random layouts from `pdf_layouts.py`, warnings, fallback) and `ui83.py` (the fallback page). On 400 further random layouts not used while building, 398 were read without any error and the other 2 gave a warning or asked for the columns; V93 read none of 200 such layouts fully right.
 - One new package, no database change.
+
+## V95: a tidier top section
+
+- **Brightness** rests as a small button (a symbol and a tiny bar showing the level). Selecting it opens the Bright / slider / Dark control. It goes back to the small size after Bright or Dark is pressed, on a click elsewhere, on Esc, or 3 seconds after the last use (never in the middle of a drag).
+- **"Hi, name"** in the header is big and bold. The working notes in the same place ("N unsaved", "Saving…", "Not saved") stay small.
+- **Account window:** both sections, "Your name and username" and "Change password", start folded. Accounts that have no name or username yet see the reminder above the sections.
+- **Amount** starts blank instead of 5000 and is cleared after each line is added. Add SIP and Add Lumpsum stay off until the fund name is a real fund and the amount is above 0.
+- **Import transactions** has the same look as "Choose File" next to it (one shared style in `styles.css`).
+- Screen change only: no new packages, no database change. Test: `ui84.py`.
