@@ -94,7 +94,7 @@ try:
             cv.setFont("Helvetica", 8); cv.drawString(20, y, ln); y -= 12
         cv.save()
         pg.click("#imp_back"); pg.click("#impBtn"); pg.wait_for_selector("#importpage"); pg.set_input_files("#imp_file", pdf2); pg.click("#imp_read"); pg.wait_for_selector("#imp_sample")
-        ok("05-Jan-2026 Something happened" in pg.inner_text("#imp_sample") and "could not find transaction lines" in pg.inner_text("#imp_err"), "an unreadable PDF shows the dated lines it could see")
+        ok("99-Jan-9999" in pg.inner_text("#imp_sample") and "happened" not in pg.inner_text("#imp_sample") and "could not find transaction lines" in pg.inner_text("#imp_err"), "an unreadable PDF shows the shape of its lines, without its words or digits (V94)")
         pg.set_input_files("#imp_file", pdf); pg.click("#imp_read"); pg.wait_for_selector("#imp_pw")
         pg.fill("#imp_pw", "pw123"); pg.click("#imp_read"); pg.wait_for_selector("#imp_summary")
         ok(pg.locator("#imp_how").count() == 1, "the 'How the file was read' box is there")

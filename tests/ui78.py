@@ -17,7 +17,7 @@ try:
                 if mode == "up": pg.click("#au_toggle")
                 if mode == "shared": pg.click("#au_shared")
                 pg.wait_for_selector("#au_ver"); v = pg.inner_text("#au_ver"); bb = pg.locator("#au_ver").bounding_box()
-                ok(v.startswith("V93"), f"{w}px {mode}: version shown ({v})")
+                ok(v.startswith("V94"), f"{w}px {mode}: version shown ({v})")
                 ok(bb["x"] < 30 and bb["y"] + bb["height"] > h - 30, f"{w}px {mode}: bottom left ({bb['x']:.0f},{bb['y']:.0f})")
                 ok(pg.locator("form").filter(has_text=v).count() == 0, f"{w}px {mode}: not inside the form")
             if w == 1300: pg.screenshot(path="/tmp/auth_ver.png")

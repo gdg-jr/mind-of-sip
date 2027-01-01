@@ -185,3 +185,7 @@ Nothing in the app changed (V92 only adds the `tests/` folder to the repo), so u
 ## Updating to V93
 
 Screen change only (one Switch column on the Combined line of the Results tab). Check there is no `.pem` file in the folder, then the same steps as every update: backup first (`sudo /usr/local/bin/sip-backup`), `scp`, `sudo bash deploy/update.sh`, Ctrl+F5. No new packages, no database change; do not run `setup-db.sh` again. The header says V93.
+
+## Updating to V94
+
+PDF statements of any fund house. **One new package** (`pypdfium2`): `update.sh` installs it by itself, so the server needs internet access during the update, as usual. No database change; do not run `setup-db.sh` again. Check there is no `.pem` file in the folder, then the same steps as every update: backup first (`sudo /usr/local/bin/sip-backup`), `scp`, `sudo bash deploy/update.sh`, Ctrl+F5. The header says V94. Check: import a PDF that failed before. On your own PC `run.bat` installs the new package at the first start; if a PDF still says that the package is missing, delete the `.venv` folder and start `run.bat` again.

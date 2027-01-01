@@ -1,7 +1,7 @@
 """V91 importer, part 1: READ any statement file and turn it into plain transactions.
 
 What goes in : a CSV / TSV / TXT, an Excel file (.xlsx, .xlsm, .xls), a JSON file or a PDF (a CAMS / KFintech style
-               statement, or any PDF whose transaction lines start with a date).
+               statement, or any other layout: imp_pdf.py, V94).
 What comes out: a list of transactions  {"date", "scheme", "kind", "amount", "nav", "units", "raw_type"}  and a small
                report of HOW the file was read (columns found, date order, rows ignored), shown on the review page.
 
@@ -277,7 +277,11 @@ _SKIP_LINE = re.compile(r"(opening unit balance|closing unit balance|opening bal
 def _scheme_name(ln):
     """'4008 / HDFC Large Cap Fund - Regular Plan - Growth* - INF179K01BE2 UCC : MFHDFC0020' -> 'HDFC Large Cap Fund - Regular Plan - Growth'.
     Also the CAMS form 'B64G-SBI Large Cap Fund - Direct Plan - Growth - ISIN: INF...(Advisor: ...)'."""
-    s = _ISIN.split(ln)[0]
+    parts = _ISIN.split(ln)
+    # V94: some print the name AFTER the code ("1234 / INF... / Alpha Large Cap Fund - Growth"): then the part in front holds no name
+    s = parts[0] if len(parts) == 1 or len(re.findall(r"[A-Za-z]", re.sub(r"\bISIN\b", "", parts[0], flags=re.I))) >= 6 else parts[1].lstrip(" /:|-)")
+    s = re.sub(r"\s*\(\s*(?:formerly|erstwhile|earlier|previously)\b[^()]*(?:\([^()]*\)[^()]*)*\)", " ", s, flags=re.I)   # "(erstwhile Bluechip Fund)" may stand in the middle
+    s = " ".join(s.split())
     s = re.split(r"\s*-?\s*ISIN\b", s, flags=re.I)[0]
     s = re.sub(r"^\s*[A-Za-z0-9]{1,8}\s*/\s*", "", s)                                            # a fund-house code and slash in front: "4008 / "
     s = re.sub(r"^(?=[A-Z0-9]*\d)[A-Z0-9]{2,8}\s*-\s*(?=[A-Za-z])", "", s)                       # a registrar code in front, such as "B64G-" (it has a digit)
@@ -319,6 +323,46 @@ def _layout(nums):
                 best = (err, ai, ui, ni)
     ai, ui, ni = (best[1], best[2], best[3]) if best else (0, 1, 2)
     return nums[ai], nums[ui], nums[ni]
+
+
+def pdf_table(data, password, lines):
+    """V94: read the PDF with the layout-independent reader (imp_pdf) and with the earlier line reader, and keep the better result.
+    -> (table rows with a header, info or None, sketch of the layout for the message when nothing was found)."""
+    from . import imp_pdf
+    old = pdf_transactions(lines)
+    if not imp_pdf.available():                                       # pypdfium2 is missing (a .venv from before V94): work as V93 did
+        return old, None, []
+    try:
+        pages = imp_pdf.page_rows(data, password)
+        new, info = imp_pdf.transactions(pages)
+    except Exception:                                                # an odd file must not lose what the earlier reader can do
+        return old, None, []
+    # Every row the new reader keeps has been checked (units x NAV = amount, or a column heading), so it wins unless the earlier reader found MORE rows that pass the same check.
+    def sound(r):
+        a, u, n = (parse_number(x) for x in r[3:6])
+        return bool(a and u and n) and abs(abs(a) - abs(u * n)) <= 0.03 * abs(a)     # 3 %: a gross amount is up to 25 on 1,000 above units x NAV
+    if len([r for r in old[1:] if sound(r)]) > len(new) - 1:
+        return old, None, []
+    return new, info, ([] if len(new) > 1 else imp_pdf.layout_sketch(pages))
+
+
+def _pdf_raw(data, password):
+    from . import imp_pdf
+    if not imp_pdf.available():
+        return None, {}
+    try:
+        return imp_pdf.raw_table(imp_pdf.page_rows(data, password))
+    except Exception:
+        return None, {}
+
+
+def _pick_columns(data, password, message, sketch=None):
+    """The problem that makes the page show the PDF's own table with a choice per field. Only dated lines are in it, and it goes to nobody but the person who sent the file."""
+    grid, guess = _pdf_raw(data, password)
+    if not grid:
+        return ImportProblem("no_transactions", "I could not find lines with a date and numbers in that PDF.", {"sample_lines": sketch or []})
+    step = max(1, (len(grid) - 1) // 10)                              # a few rows from the whole file, not only its start
+    return ImportProblem("pick_columns", message, {"columns": grid[0], "preview": grid[1::step][:10], "row_count": len(grid) - 1, "guess": guess, "header_row": 0, "sample_lines": sketch or []})
 
 
 def pdf_transactions(lines):
@@ -515,14 +559,28 @@ TYPE_RULES = [
     ("switch_out", r"switch.{0,12}out|\bso\b|switch\s*over\s*out|transfer\s*out|stp\s*out|lateral\s*shift\s*out"),
     ("switch_in", r"switch.{0,12}in\b|\bsi\b|switch\s*over\s*in|transfer\s*in|stp\s*in|lateral\s*shift\s*in"),
     ("redeem", r"redemp|redeem|\bsell\b|withdraw|\bswp\b|repurchase|\bsale\b|exit"),
-    ("sip", r"\bsip\b|systematic\s*invest|s\.i\.p|auto\s*debit|\bsi\s*purchase|instalment|installment"),
+    ("sip", r"\bsip\b|systematic\s*(?:invest|purchase)|purchase\W{0,4}systematic|\bsys\.?\s*inv|s\.i\.p|\becs\b|auto\s*debit|\bsi\s*purchase|instalment|installment"),
     ("purchase", r"purchase|\bbuy\b|lump\s*sum|lumpsum|additional|subscription|invest|allot|initial|new\s*(folio|purchase)|nfo|fresh"),
 ]
 
 
-def classify_type(text, amount):
-    """A statement's own wording -> one of sip | purchase | redeem | switch_in | switch_out | ignore | None (unknown)."""
+# V94. Words of the 'ignore' rule that say nothing when the line really bought or sold units (units x NAV = amount): "SIP Purchase - Mobile App",
+# "Purchase (net of stamp duty)", "Purchase - Cheque", "Switch In from Alpha ELSS Tax Saver". A fee, a tax or a change of address never has units.
+_SOFT_IGNORE = re.compile(r"stamp|stt\b|tds\b|tax\b|charges?|cheque|address|mobile\s*(?:no|number)|e-?mail|nomination")
+# A line that undoes an earlier one (a SIP instalment that bounced): both go.
+_REVERSAL = re.compile(r"revers|reject|dishono|bounce|cancel|insufficient|not\s*received|payment\s*fail", re.I)
+
+
+def classify_type(text, amount, has_units=False):
+    """A statement's own wording -> one of sip | purchase | redeem | switch_in | switch_out | ignore | None (unknown).
+    has_units: the line is known to have moved units (see _SOFT_IGNORE)."""
     t = " " + str(text or "").lower().strip() + " "
+    if has_units:
+        t = _SOFT_IGNORE.sub(" ", t)
+        t = re.sub(r"\bs\s*t\s*p\b|systematic\s*transfer(\s*plan)?", "stp", t)       # KFintech letter-spaces it: "S T P In"
+        m = re.match(r"\W*(?:switch|stp|lateral shift)\W{0,4}(in|out)\b", t)          # the rest is the other fund's name, which may contain 'IDCW'
+        if m:
+            return "switch_" + m.group(1)
     for kind, pat in TYPE_RULES:
         if re.search(pat, t):
             return kind
@@ -532,19 +590,48 @@ def classify_type(text, amount):
     return None
 
 
+def _pdf_warnings(info, guessed):
+    """V94: what the PDF reader could not be sure of, in plain words, for the top of the review page."""
+    out = []
+    if not info:
+        return out
+    if info["breaks"]:
+        where = ", ".join(f"{f} near {parse_date(d, 'dmy').strftime('%d %b %Y') if parse_date(d, 'dmy') else d}" for d, f in info["breaks"][:4])
+        out.append(f"The running unit balance does not follow in {len(info['breaks'])} place(s), so a line may be missing there: {where}" + (" …" if len(info["breaks"]) > 4 else "") + ". Compare with the statement.")
+    if info["opening"]:
+        out.append("The statement starts with units you already held (" + "; ".join(f"{f}: {u:,.3f} units" for f, u in info["opening"][:4]) + (" …" if len(info["opening"]) > 4 else "") +
+                   "). The purchases before that are not in this file: use a statement from the first investment, or add them by hand.")
+    if info["unverified"]:
+        out.append(f"{info['unverified']} line(s) could not be checked with units x NAV = amount and were read from their columns only. Check their amounts.")
+    if info["unnamed"]:
+        out.append(f"No fund name was found for {info['unnamed']} line(s). Choose the fund with Find fund name; if they belong to more than one fund, do not import them together.")
+    if guessed:
+        out.append(f"{guessed} line(s) have a transaction type I do not know. The unit balance shows whether units came in or went out, so they were read as a purchase or a redemption.")
+    return out
+
+
 # ---------------------------------------------------------------- the whole reading step
 def read_transactions(name, data, password=None, date_order="auto", mapping=None):
     """Read the file and return {"txs": [...], "report": {...}}. Raises ImportProblem for anything the user must fix first."""
     mode, grid = read_grid(name, data, password)
-    note_pdf = False
-    if mode == "lines":
+    note_pdf, pdf_info, raw = False, None, bool(mapping and mapping.get("_table") == "raw")
+    if mode == "lines" and raw:
+        # V94: the person picks the columns of the table as it was found in the PDF (see _pick_columns)
+        grid, note_pdf = _pdf_raw(data, password)[0], True
+        if not grid or not all(f in find_header(grid, mapping)[1] for f in REQUIRED):
+            raise _pick_columns(data, password, "Tell me which column holds what: date, fund and amount are needed.")
+    elif mode == "lines":
         text_lines = grid
-        grid, note_pdf = pdf_transactions(text_lines), True
+        (grid, pdf_info, sketch), note_pdf = pdf_table(data, password, text_lines), True
+        if len(grid) < 2 and pdf_info is None and not sketch:
+            raise ImportProblem("no_transactions", "I could not find transaction lines in that PDF. The package that reads PDFs of any layout (pypdfium2) may be missing: on your own PC close the "
+                                "app, delete the .venv folder and start run.bat again; on the server run deploy/update.sh again.", {"sample_lines": [], "line_count": len(text_lines)})
         if len(grid) < 2:
-            # show the lines that start with a date, so the person can see what the PDF text looks like (folio / name lines never start with a date)
-            sample = [l[:110] for l in text_lines if _DATE_START.match(l)][:8]
-            raise ImportProblem("no_transactions", "I could not find transaction lines in that PDF. I look for a fund name line (with its ISIN code) followed by lines that start with a date "
-                                "and end with the amount, NAV and units. The CSV / Excel download from the same site is the safest.", {"sample_lines": sample, "line_count": len(text_lines)})
+            pick = _pick_columns(data, password, "I could not work out this table by myself. Below are the lines with a date as I see them. Tell me which column holds what, then read the file again.", sketch)
+            if pick.extra.get("columns"):
+                raise pick
+            raise ImportProblem("no_transactions", "I could not find transaction lines in that PDF. I look for lines with a date, an amount, units and a NAV where units x NAV gives the amount. "
+                                "If the same site offers a CSV or Excel download, use that.", {"sample_lines": sketch, "line_count": len(text_lines)})
     if len(grid) > MAX_ROWS:
         grid = grid[:MAX_ROWS]
     hi, mp = find_header(grid, mapping)
@@ -558,7 +645,7 @@ def read_transactions(name, data, password=None, date_order="auto", mapping=None
     dvals = [r[mp["date"]] for r in body if mp["date"] < len(r)]
     detected = detect_date_order(dvals)
     order = date_order if date_order in ("dmy", "mdy") else ("mdy" if detected == "mdy" else "dmy")
-    txs, ignored, unknown, bad_dates, bad_amount = [], {}, {}, 0, 0
+    txs, ignored, unknown, bad_dates, bad_amount, guessed = [], {}, {}, 0, 0, 0
     for r in body:
         def cell(f):
             j = mp.get(f)
@@ -573,7 +660,21 @@ def read_transactions(name, data, password=None, date_order="auto", mapping=None
             continue
         amt, nav, units = parse_number(cell("amount")), parse_number(cell("nav")), parse_number(cell("units"))
         raw_type = str(cell("type")).strip() if "type" in mp else ""
-        kind = classify_type(raw_type, amt if amt is not None else units)
+        way = str(r[6]).strip() if pdf_info is not None and len(r) > 6 else ""     # imp_pdf's Direction column: did the units go up or down?
+        moved = bool(amt and nav and units) and abs(abs(amt) - abs(units * nav)) <= 0.03 * abs(amt)
+        kind = classify_type(raw_type, amt if amt is not None else units, moved)
+        if moved and way and kind in (None, "redeem", "switch_in", "switch_out"):
+            low = raw_type.lower()
+            if kind is None and re.search(r"switch|\bstp\b|s\s?t\s?p\b|transfer", low):
+                kind = "switch_in" if way == "in" else "switch_out"      # "Switch" without in / out: the balance tells
+            elif kind is None:
+                kind, guessed = ("purchase" if way == "in" else "redeem"), guessed + 1
+        # an instalment that was taken back: remove the purchase it undoes
+        if units and _REVERSAL.search(raw_type) and (units < 0 or amt is not None and amt < 0 or way == "out"):
+            hit = next((t for t in reversed(txs) if t["scheme"] == sch and t["units"] and abs(t["units"] - abs(units)) < 0.002 and t["kind"] in ("sip", "purchase")), None)
+            if hit:
+                txs.remove(hit)
+            kind = "ignore"
         if kind == "ignore":
             ignored[raw_type or "(no type)"] = ignored.get(raw_type or "(no type)", 0) + 1
             continue
@@ -587,6 +688,9 @@ def read_transactions(name, data, password=None, date_order="auto", mapping=None
             continue
         txs.append({"date": d, "scheme": sch, "kind": kind, "amount": abs(amt), "nav": nav, "units": abs(units) if units is not None else None,
                     "raw_type": raw_type})
+    if not txs and raw:
+        raise _pick_columns(data, password, "With those columns I found no purchases or redemptions" + (f" (types I do not know: {', '.join(list(unknown)[:4])})" if unknown else "") +
+                            ". Choose other columns; leave Transaction type on (none) to read every line as a purchase, or as a redemption when its amount is negative.")
     if not txs:
         raise ImportProblem("no_transactions", "No transactions were found in that file. Check that it is a statement of purchases / SIPs, "
                             "or choose the columns below if the automatic reading chose wrongly.")
@@ -594,6 +698,6 @@ def read_transactions(name, data, password=None, date_order="auto", mapping=None
         "columns": {f: cols[j] for f, j in mp.items() if j < len(cols)}, "column_index": mp, "header_row": hi, "all_columns": cols,
         "date_order": order, "date_order_detected": detected, "date_ambiguous": detected == "unknown" and date_order not in ("dmy", "mdy"),
         "read_rows": len(txs), "ignored": ignored, "unknown_types": unknown, "bad_dates": bad_dates, "bad_amounts": bad_amount,
-        "from_pdf": note_pdf,
+        "from_pdf": note_pdf, "table": "raw" if note_pdf and raw else None, "warnings": _pdf_warnings(pdf_info, guessed),
     }
     return {"txs": txs, "report": report}
