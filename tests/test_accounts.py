@@ -41,7 +41,7 @@ r = A.post("/api/auth/signup", json=su("g@example.com", PW))
 chk("signup closed refused", r.status_code == 403, r.text)
 os.environ["SIP_SIGNUP"] = "open"
 chk("config shows signup open", A.get("/api/config").json()["signup"] is True)
-for em, pw, code in [("notanemail", PW, 400), ("a@b", PW, 400), ("g@example.com", "short", 400), ("g@example.com", "x" * 201, 400)]:
+for em, pw, code in [("notanemail", PW, 400), ("a@b", PW, 400), ("g@example.com", "abc", 400), ("g@example.com", "x" * 201, 400)]:
     chk(f"bad signup {em!r}/{len(pw)}", A.post("/api/auth/signup", json=su(em, pw)).status_code == code)
 r = A.post("/api/auth/signup", json=su("  G@Example.com ", PW))
 chk("signup works, email lower-cased", r.status_code == 200 and r.json()["email"] == "g@example.com", r.text)
@@ -117,7 +117,7 @@ C = client(); C.post("/api/auth/login", json={"email": "g@example.com", "passwor
 chk("second browser signed in", C.get("/api/auth/me").status_code == 200)
 r = A.post("/api/auth/password", json={"current": "wrong-wrong-wrong", "new": "brand new passphrase"})
 chk("change: wrong current refused", r.status_code == 400)
-chk("change: short new refused", A.post("/api/auth/password", json={"current": PW, "new": "short"}).status_code == 400)
+chk("change: short new refused", A.post("/api/auth/password", json={"current": PW, "new": "abc"}).status_code == 400)
 chk("change: same password refused", A.post("/api/auth/password", json={"current": PW, "new": PW}).status_code == 400)
 r = A.post("/api/auth/password", json={"current": PW, "new": "brand new passphrase"})
 chk("change works", r.status_code == 200, r.text)
@@ -135,6 +135,15 @@ del os.environ["SIP_MAX_USERS"]
 accounts.LIMIT.hits.clear()
 codes = [client().post("/api/auth/signup", json=su(f"u{i}@example.com", PW)).status_code for i in range(7)]
 chk("sign-ups per address limited (5 then 429)", codes == [200] * 5 + [429, 429], codes)
+accounts.LIMIT.hits.clear()
+
+# --- V98: 4 characters is the shortest password (3 is refused above), and the wrong-password limit still holds for such an account
+chk("V98: sign-up with 4 characters", client().post("/api/auth/signup", json=su("pin@example.com", "73a1")).status_code == 200)
+P = client(); chk("V98: sign-in with 4 characters", P.post("/api/auth/login", json={"login": "pin@example.com", "password": "73a1"}).status_code == 200)
+chk("V98: change to another 4-character password", P.post("/api/auth/password", json={"current": "73a1", "new": "82b2"}).status_code == 200)
+codes = [client().post("/api/auth/login", json={"login": "pin@example.com", "password": f"000{i}"}).status_code for i in range(6)]
+chk("V98: short password: 5 wrong tries, then wait", codes == [401] * 5 + [429], codes)
+chk("V98: and the right one waits too", client().post("/api/auth/login", json={"login": "pin@example.com", "password": "82b2"}).status_code == 429)
 accounts.LIMIT.hits.clear()
 
 # --- account deletion is the admin's job now (V78): the old self-service call is gone

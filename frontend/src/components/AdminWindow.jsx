@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Modal from './Modal.jsx';
+import { MIN_LEN } from '../passwordRule.js';
 
 // V78: the Admin window (only reachable after 'Login as admin'). It lists every account and has two buttons for each:
 //   'Lock account' / 'Unlock account'  a locked account cannot sign in and is signed out at its next call; its list is kept untouched
@@ -74,7 +75,7 @@ export default function AdminWindow({ onClose }) {
             <button className="b-red ad-del" disabled={busy} onClick={() => del(u)}>Delete account</button>
           </div>
           {reset && reset.id === u.id && <div className="bar ad-resetbox" style={{ marginTop: 8 }}>
-            <input type="password" className="ad-new" placeholder="New password (12+ characters)" autoComplete="new-password" value={reset.a} onChange={(e) => setReset({ ...reset, a: e.target.value })} />
+            <input type="password" className="ad-new" placeholder={`New password (${MIN_LEN}+ characters)`} autoComplete="new-password" value={reset.a} onChange={(e) => setReset({ ...reset, a: e.target.value })} />
             <input type="password" className="ad-new2" placeholder="Type it again" autoComplete="new-password" value={reset.b} onChange={(e) => setReset({ ...reset, b: e.target.value })} />
             <button className="primary ad-resetgo" disabled={busy || !reset.a} onClick={() => doReset(u)}>Set new password</button>
             <button disabled={busy} onClick={() => setReset(null)}>Cancel</button>

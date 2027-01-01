@@ -51,13 +51,15 @@ chk("bad lock body -> 422", A.post(f"/api/admin/users/{uid2}/lock", json={}).sta
 # --- V85: reset password (admin only)
 uid1 = [u["id"] for u in A.get("/api/admin/users").json()["users"] if u["username"] == "user1"][0]
 chk("reset: normal account gets 403", U1.post(f"/api/admin/users/{uid1}/password", json={"new": "another long password"}).status_code == 403)
-chk("reset: too short -> 400", A.post(f"/api/admin/users/{uid1}/password", json={"new": "short"}).status_code == 400)
+chk("reset: too short -> 400", A.post(f"/api/admin/users/{uid1}/password", json={"new": "abc"}).status_code == 400)
 chk("reset: unknown account -> 404", A.post("/api/admin/users/9999/password", json={"new": "another long password"}).status_code == 404)
 chk("reset: ok", A.post(f"/api/admin/users/{uid1}/password", json={"new": "another long password"}).status_code == 200)
 chk("reset: the user's open session is ended", U1.get("/api/auth/me").status_code == 401)
 chk("reset: old password refused", cl().post("/api/auth/login", json={"login": "user1", "password": PW}).status_code == 401)
 U1 = cl()
 chk("reset: new password signs in", U1.post("/api/auth/login", json={"login": "user1", "password": "another long password"}).status_code == 200)
+chk("V98: reset to a 4-character password", A.post(f"/api/admin/users/{uid1}/password", json={"new": "73a1"}).status_code == 200)
+U1 = cl(); chk("V98: it signs in", U1.post("/api/auth/login", json={"login": "user1", "password": "73a1"}).status_code == 200)
 # --- delete
 uid3 = [u["id"] for u in A.get("/api/admin/users").json()["users"] if u["username"] == "user3"][0]
 U3.put("/api/list", json={"version": 0, "entries": [{"id": "z1", "kind": "sip", "fund_name": "X", "start_year": 2021, "start_month": 1, "day_of_month": 5, "amount": 1000}]})
